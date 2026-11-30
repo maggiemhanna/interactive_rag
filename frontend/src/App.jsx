@@ -2308,11 +2308,11 @@ function PrivacyDataModal({
           <div className="privacy-danger-zone">
             <div className="privacy-danger-header">
               <div>
-                <h3 className="privacy-danger-title">Erase All My Data (GDPR Art. 17)</h3>
+                <h3 className="privacy-danger-title">Erase All My Data &amp; Account (GDPR Art. 17)</h3>
                 <p className="privacy-danger-desc">
                   Permanently deletes all vector collections, archived PDFs (including all live and
-                  noncurrent Cloud Storage object versions), temporary caches, and active AI
-                  conversation memory for your account.
+                  noncurrent Cloud Storage object versions), temporary caches, active AI conversation
+                  memory, and your Identity Platform account, signing you out immediately.
                 </p>
               </div>
               {!confirmErase && (
@@ -2333,8 +2333,8 @@ function PrivacyDataModal({
                 <div className="privacy-confirm-warning">
                   <AlertTriangle size={17} style={{ flexShrink: 0 }} />
                   <span>
-                    This action is irreversible. Permanently erase all stored collections, PDFs, and
-                    conversation history?
+                    This action is irreversible. Permanently erase all stored collections, PDFs,
+                    conversation history, and delete your authentication account?
                   </span>
                 </div>
                 <div className="privacy-confirm-actions">
@@ -2404,6 +2404,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [apiStatus, setApiStatus] = useState('checking');
   const [notification, setNotification] = useState(null);
+  const [authAccessError, setAuthAccessError] = useState(null);
   
   // Query tab state
   const [queryCollection, setQueryCollection] = useState('');
@@ -2495,6 +2496,7 @@ export default function App() {
     setPrivacyConfirmErase(false);
     setPrivacyError(null);
     setNotification(null);
+    setAuthAccessError(null);
   };
 
   useEffect(() => {
@@ -2555,7 +2557,17 @@ export default function App() {
     try {
       setApiStatus('checking');
       const res = await authFetch(`${AGENT_API_BASE}/collections`);
+      if (res.status === 403) {
+        const errBody = await res.json().catch(() => ({}));
+        setApiStatus('online');
+        setAuthAccessError(
+          errBody.detail ||
+            'Access denied (HTTP 403). Your account is not authorized to access this workspace.'
+        );
+        return;
+      }
       if (!res.ok) throw new Error('Failed to fetch collections');
+      setAuthAccessError(null);
       const data = await res.json();
       const colList = data.collections || [];
       const details = data.details || colList.map(c => ({ name: c, count: 0 }));
@@ -2656,7 +2668,9 @@ export default function App() {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.detail || 'Failed to delete collection');
+        const err = new Error(data.detail || 'Failed to delete collection');
+        err.isForbidden = res.status === 403;
+        throw err;
       }
       setNotification({
         type: 'success',
@@ -2679,7 +2693,8 @@ export default function App() {
       console.error('Delete collection error:', err);
       setNotification({
         type: 'error',
-        message: err.message || `Failed to delete collection '${colName}'.`
+        message: err.message || `Failed to delete collection '${colName}'.`,
+        isForbidden: Boolean(err?.isForbidden),
       });
     } finally {
       setLoading(false);
@@ -2822,7 +2837,9 @@ export default function App() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.detail || 'Failed to add documents');
+        const err = new Error(result.detail || 'Failed to add documents');
+        err.isForbidden = response.status === 403;
+        throw err;
       }
 
       setNotification({
@@ -2845,7 +2862,8 @@ export default function App() {
       console.error('Ingestion error:', err);
       setNotification({
         type: 'error',
-        message: err.message || 'An error occurred while uploading documents.'
+        message: err.message || 'An error occurred while uploading documents.',
+        isForbidden: Boolean(err?.isForbidden),
       });
     } finally {
       setLoading(false);
@@ -2897,7 +2915,9 @@ export default function App() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.detail || 'Search failed');
+        const err = new Error(result.detail || 'Search failed');
+        err.isForbidden = response.status === 403;
+        throw err;
       }
 
       setSubmittedQuery(trimmedQuery);
@@ -2907,7 +2927,8 @@ export default function App() {
       console.error('Query error:', err);
       setNotification({
         type: 'error',
-        message: err.message || 'An error occurred while searching your documents.'
+        message: err.message || 'An error occurred while searching your documents.',
+        isForbidden: Boolean(err?.isForbidden),
       });
     } finally {
       setQueryLoading(false);
@@ -3181,7 +3202,15 @@ export default function App() {
 
       if (!response.ok) {
         const errJson = await response.json().catch(() => ({}));
-        throw new Error(errJson.detail || `Server error: ${response.status}`);
+        const errMsg = errJson.detail || `Server error: ${response.status}`;
+        if (response.status === 403) {
+          setNotification({
+            type: 'error',
+            message: errMsg,
+            isForbidden: true,
+          });
+        }
+        throw new Error(errMsg);
       }
 
       const contentType = response.headers.get('content-type') || '';
@@ -3378,6 +3407,21 @@ export default function App() {
       if (uidToClear && typeof window !== 'undefined') {
         window.sessionStorage.removeItem(getThreadStorageKey(uidToClear));
       }
+      const deletedIdentity =
+        Boolean(result?.deleted_identity_account) ||
+        result?.identity_deletion_status === 'deleted' ||
+        result?.identity_deletion_status === 'not_found' ||
+        !currentUser?.isLocalDev;
+
+      if (deletedIdentity) {
+        await logoutUser().catch((logoutErr) => {
+          console.warn('Sign out after account erasure returned error:', logoutErr);
+        });
+        resetTenantState();
+        setCurrentUser(null);
+        return;
+      }
+
       resetTenantState();
       if (uidToClear) {
         restoredUidRef.current = uidToClear;
@@ -3502,6 +3546,21 @@ export default function App() {
         </button>
       </div>
 
+      {/* HTTP 403 Access Denied Banner */}
+      {authAccessError && (
+        <div className="alert alert-error" style={{ alignItems: 'center' }}>
+          <AlertCircle size={20} style={{ flexShrink: 0 }} />
+          <div style={{ flex: 1 }}>
+            <p style={{ fontWeight: 600 }}>Access Denied (403)</p>
+            <p style={{ fontSize: '0.85rem', marginTop: '2px', opacity: 0.92 }}>{authAccessError}</p>
+          </div>
+          <button type="button" onClick={handleSignOut} className="signout-btn" title="Sign out">
+            <LogOut size={13} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      )}
+
       {/* Notification Banner */}
       {notification && (
         <div className={`alert ${notification.type === 'success' ? 'alert-success' : 'alert-error'}`}>
@@ -3524,6 +3583,12 @@ export default function App() {
               </p>
             )}
           </div>
+          {notification.isForbidden && (
+            <button type="button" onClick={handleSignOut} className="signout-btn" title="Sign out">
+              <LogOut size={13} />
+              <span>Sign Out</span>
+            </button>
+          )}
           <button 
             onClick={() => setNotification(null)}
             style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer' }}

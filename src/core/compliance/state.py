@@ -81,8 +81,8 @@ def record_guardrail_action(
 
     Args:
         filter_name: Machine-readable filter key (e.g., `'pi_and_jailbreak'`, `'rai'`, `'sdp'`).
-        action: Enforcement action taken (`'blocked'` or `'redacted'`).
-        stage: Pipeline stage (`'input'`, `'retrieval'`, `'model'`, or `'output'`).
+        action: Enforcement action taken (`'blocked'`, `'quarantined'`, or `'redacted'`).
+        stage: Pipeline stage (`'input'`, `'ingest'`, `'retrieval'`, `'model'`, or `'output'`).
         label: Optional human-readable display label override.
         details: Optional list of matched subcategories (e.g., `['DANGEROUS', 'HARASSMENT']`).
     """

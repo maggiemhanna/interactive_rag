@@ -1,18 +1,21 @@
-"""Google Cloud Model Armor and Cloud DLP screening for prompts, chunks, and outputs (Pillar 3: AI Security).
+"""Google Cloud Model Armor and Cloud DLP screening for prompts, chunks, ingestion, and outputs (Pillar 3: AI Security).
 
-Provides regional, fail-closed runtime inspection across three RAG stages:
+Provides regional, fail-closed runtime inspection across four RAG stages:
 1. **Input Screening (`screen_user_prompt`)**: Blocks prompt injection / jailbreak attempts,
    malicious URIs, RAI violations, and CSAM before invoking Vertex AI Gemini.
-2. **Retrieval Sanitization (`sanitize_chunk_text`, `sanitize_retrieved_documents`)**: Masks
-   sensitive PII/secrets in retrieved Chroma chunks with `[INFO_TYPE]` placeholders via
-   Cloud Sensitive Data Protection (Cloud DLP) while preserving surrounding context.
-3. **Output Filtering (`sanitize_model_output`)**: Screens final LLM answers and redacts any
+2. **Ingestion PII Redaction (`sanitize_ingestion_texts`)**: Masks sensitive PII/secrets in
+   extracted document page text via Model Armor SDP prior to chunking and vector embedding.
+3. **Retrieval Inspection (`screen_chunk_text`, `sanitize_chunk_text`, `sanitize_retrieved_documents`)**:
+   Evaluates retrieved chunks via `sanitize_user_prompt` to quarantine indirect prompt injection,
+   malicious URIs, CSAM, and optional RAI matches while masking residual SDP `[INFO_TYPE]` spans.
+4. **Output Filtering (`sanitize_model_output`)**: Screens final LLM answers and redacts any
    residual sensitive data prior to JSON or SSE emission.
 """
 
 from concurrent.futures import ThreadPoolExecutor
 import contextvars
 from dataclasses import dataclass
+import os
 import re
 import threading
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -36,12 +39,15 @@ from src.core.config import (
     get_google_cloud_project,
     get_model_armor_location,
     get_model_armor_template_id,
+    is_chunk_block_on_rai_enabled,
     is_cloud_run,
     is_model_armor_fail_closed,
 )
 from src.core.logger import setup_logging
 
 logger = setup_logging(name="ai_security.armor")
+
+_INGEST_SEGMENT_MAX_CHARS = 32768
 
 _TEMPLATE_PATH_RE = re.compile(
     r"^projects/(?P<project>[^/]+)/locations/(?P<location>[^/]+)/templates/(?P<template>[^/]+)$"
@@ -304,35 +310,39 @@ def ensure_screening_available(
     *,
     stage: Optional[str] = None,
     audit_event_type: str = "security.screening_unavailable",
+    fail_closed: Optional[bool] = None,
     **audit_fields: Any,
 ) -> Optional[Tuple[str, str]]:
-    """Resolves the Model Armor target and enforces fail-closed availability when `MODEL_ARMOR_FAIL_CLOSED=true`.
+    """Resolves the Model Armor target and enforces fail-closed availability when configured.
 
-    Called prior to opening SSE streams and reused across prompt, retrieval chunk, and output
-    screening functions so missing or invalid Model Armor configuration fails closed immediately
-    with HTTP 503 (`SecurityScreeningUnavailableError`).
+    Called prior to opening SSE streams and reused across prompt, ingestion, retrieval chunk,
+    and output screening functions so missing or invalid Model Armor configuration fails closed
+    immediately with HTTP 503 (`SecurityScreeningUnavailableError`).
 
     Args:
-        stage: Optional pipeline stage (`'input'`, `'retrieval'`, or `'output'`) recorded
-            in guardrail actions when fail-closed configuration is missing or invalid.
+        stage: Optional pipeline stage (`'input'`, `'ingest'`, `'retrieval'`, or `'output'`)
+            recorded in guardrail actions when fail-closed configuration is missing or invalid.
         audit_event_type: Structured audit event name emitted when screening is unavailable.
+        fail_closed: Optional explicit fail-closed override; defaults to `is_model_armor_fail_closed()`.
         **audit_fields: Additional PII-free metadata fields included in the audit event.
 
     Returns:
         Tuple of `(full_template_name, validated_gcp_region)`, or `None` when
-        `MODEL_ARMOR_TEMPLATE_ID` is unset and `MODEL_ARMOR_FAIL_CLOSED=false`.
+        `MODEL_ARMOR_TEMPLATE_ID` is unset and fail-closed mode is disabled.
 
     Raises:
-        SecurityScreeningUnavailableError: If `MODEL_ARMOR_FAIL_CLOSED=true` and
+        SecurityScreeningUnavailableError: If fail-closed mode is active and
             `MODEL_ARMOR_TEMPLATE_ID` is unset or misconfigured.
-        ValueError: If `MODEL_ARMOR_FAIL_CLOSED=false` and the configured location is invalid.
-        RuntimeError: If `MODEL_ARMOR_FAIL_CLOSED=false` and `GOOGLE_CLOUD_PROJECT` is missing for a short ID.
+        ValueError: If fail-closed mode is disabled and the configured location is invalid.
+        RuntimeError: If fail-closed mode is disabled and `GOOGLE_CLOUD_PROJECT` is missing for a short ID.
     """
-    fail_closed = is_model_armor_fail_closed()
+    effective_fail_closed = (
+        is_model_armor_fail_closed() if fail_closed is None else bool(fail_closed)
+    )
     try:
         target = _resolve_model_armor_target()
     except Exception as e:
-        if not fail_closed:
+        if not effective_fail_closed:
             raise
         logger.error(f"Invalid Model Armor configuration with MODEL_ARMOR_FAIL_CLOSED=true: {e}")
         if stage:
@@ -350,7 +360,7 @@ def ensure_screening_available(
         ) from e
 
     if target is None:
-        if fail_closed:
+        if effective_fail_closed:
             logger.error(
                 "MODEL_ARMOR_TEMPLATE_ID is unset with MODEL_ARMOR_FAIL_CLOSED=true; failing closed."
             )
@@ -606,47 +616,178 @@ def _extract_sdp_deidentified_text(
     return original_text
 
 
-def sanitize_chunk_text(chunk_text: str) -> str:
-    """Masks sensitive spans in a retrieved chunk with `[INFO_TYPE]` placeholders via Model Armor SDP + Cloud DLP.
+def _call_sanitize_user_prompt(
+    template_name: str,
+    location: str,
+    text: str,
+) -> Any:
+    """Invokes regional Model Armor `sanitize_user_prompt` on `text` and marks screening active.
+
+    Args:
+        template_name: Fully qualified Model Armor template resource name.
+        location: Validated single-region GCP identifier.
+        text: Untrusted prompt, chunk, or page text to inspect.
+
+    Returns:
+        `SanitizeUserPromptResponse` returned by the Model Armor client.
+    """
+    client = _get_model_armor_client(location)
+    request = modelarmor_v1.SanitizeUserPromptRequest(
+        name=template_name,
+        user_prompt_data=modelarmor_v1.DataItem(text=text),
+    )
+    response = client.sanitize_user_prompt(request=request)
+    mark_model_armor_active(True)
+    return response
+
+
+def _inspect_chunk_sanitization_result(
+    sanitization_result: Any,
+    original_text: str,
+) -> ScreeningDecision:
+    """Evaluates Model Armor `sanitize_user_prompt` filters for a retrieved RAG chunk.
+
+    Fails closed (`RuntimeError`) if `pi_and_jailbreak`, `malicious_uri`, or `sdp` execution
+    was skipped, or if SDP matched PII under an inspect-only template. Quarantines chunks
+    (`allowed=False`) matching `pi_and_jailbreak`, `malicious_uri`, `csam`, or (when
+    `CHUNK_BLOCK_ON_RAI=true`) `rai`, and returns SDP de-identified text for clean chunks.
+
+    Args:
+        sanitization_result: `modelarmor_v1.SanitizationResult` returned for the chunk.
+        original_text: Raw text content of the retrieved document chunk.
+
+    Returns:
+        `ScreeningDecision` indicating whether the chunk is allowed (and SDP-masked) or quarantined.
+
+    Raises:
+        RuntimeError: When mandatory chunk filters had `EXECUTION_SKIPPED` or inspect-only SDP output.
+    """
+    match_found = modelarmor_v1.FilterMatchState.MATCH_FOUND
+    exec_skipped = modelarmor_v1.FilterExecutionState.EXECUTION_SKIPPED
+    filter_results = getattr(sanitization_result, "filter_results", None) or {}
+
+    pi_matched = False
+    uri_matched = False
+    csam_matched = False
+    rai_matched = False
+    rai_types: List[str] = []
+
+    for filter_result in filter_results.values():
+        if _has_proto_field(filter_result, "pi_and_jailbreak_filter_result"):
+            pi_res = filter_result.pi_and_jailbreak_filter_result
+            if getattr(pi_res, "execution_state", None) == exec_skipped:
+                raise RuntimeError("Model Armor prompt-injection chunk screening was skipped.")
+            if getattr(pi_res, "match_state", None) == match_found:
+                pi_matched = True
+
+        if _has_proto_field(filter_result, "malicious_uri_filter_result"):
+            uri_res = filter_result.malicious_uri_filter_result
+            if getattr(uri_res, "execution_state", None) == exec_skipped:
+                raise RuntimeError("Model Armor malicious-URI chunk screening was skipped.")
+            if getattr(uri_res, "match_state", None) == match_found:
+                uri_matched = True
+
+        if _has_proto_field(filter_result, "csam_filter_filter_result"):
+            csam_res = filter_result.csam_filter_filter_result
+            if getattr(csam_res, "match_state", None) == match_found:
+                csam_matched = True
+
+        if _has_proto_field(filter_result, "rai_filter_result"):
+            rai_res = filter_result.rai_filter_result
+            if getattr(rai_res, "match_state", None) == match_found:
+                rai_matched = True
+                rai_types.extend(_extract_matched_rai_types(rai_res))
+
+    deidentified_text = _extract_sdp_deidentified_text(
+        sanitization_result=sanitization_result,
+        original_text=original_text,
+    )
+
+    triggered: List[Tuple[str, str, Tuple[str, ...]]] = []
+    if pi_matched:
+        triggered.append(("pi_and_jailbreak", "quarantined", ()))
+    if uri_matched:
+        triggered.append(("malicious_uri", "quarantined", ()))
+    if csam_matched:
+        triggered.append(("csam", "quarantined", ()))
+    if rai_matched and is_chunk_block_on_rai_enabled():
+        triggered.append(("rai", "quarantined", tuple(sorted(set(rai_types)))))
+    if deidentified_text != original_text:
+        triggered.append(("sdp", "redacted", ()))
+
+    quarantine_reasons = [flt for flt, act, _ in triggered if act == "quarantined"]
+    if quarantine_reasons:
+        return ScreeningDecision(
+            allowed=False,
+            text="",
+            blocked_reason=quarantine_reasons[0],
+            redacted=False,
+            triggered_filters=tuple(triggered),
+        )
+
+    if not filter_results and getattr(sanitization_result, "filter_match_state", None) == match_found:
+        return ScreeningDecision(
+            allowed=False,
+            text="",
+            blocked_reason="model_armor_policy",
+            redacted=False,
+            triggered_filters=(("model_armor_policy", "quarantined", ()),),
+        )
+
+    return ScreeningDecision(
+        allowed=True,
+        text=deidentified_text,
+        redacted=(deidentified_text != original_text),
+        triggered_filters=tuple(triggered),
+    )
+
+
+def screen_chunk_text(
+    chunk_text: str,
+    *,
+    fail_closed: Optional[bool] = None,
+) -> ScreeningDecision:
+    """Screens a retrieved document chunk via Model Armor `sanitize_user_prompt` (PI, URI, CSAM, SDP).
+
+    Detects indirect prompt injections, malicious URIs, and CSAM in retrieved Chroma chunks
+    while masking sensitive spans with `[INFO_TYPE]` placeholders via Cloud DLP / SDP.
 
     Args:
         chunk_text: Raw text content of a single retrieved Chroma `Document` chunk.
+        fail_closed: Optional override for fail-closed error handling; defaults to `is_model_armor_fail_closed()`.
 
     Returns:
-        Sanitized chunk string safe for LLM context and `/query` responses.
+        `ScreeningDecision` with `allowed=True` and sanitized text, or `allowed=False` when quarantined.
 
     Raises:
-        SecurityScreeningUnavailableError: If `MODEL_ARMOR_FAIL_CLOSED=true` and Model Armor / Cloud DLP
-            is unconfigured or unavailable.
-        RuntimeError: If `MODEL_ARMOR_FAIL_CLOSED=false`, Model Armor is configured, and chunk screening fails.
+        SecurityScreeningUnavailableError: If fail-closed mode is active and Model Armor / Cloud DLP
+            is unconfigured, skipped, or returns an upstream API error.
+        RuntimeError: If fail-closed mode is disabled, Model Armor is configured, and chunk screening fails.
     """
     if not chunk_text or not chunk_text.strip():
-        return chunk_text
+        return ScreeningDecision(allowed=True, text=chunk_text)
 
     chunk_len = len(chunk_text)
-    fail_closed = is_model_armor_fail_closed()
+    effective_fail_closed = (
+        is_model_armor_fail_closed() if fail_closed is None else bool(fail_closed)
+    )
     target = ensure_screening_available(
         stage="retrieval",
         audit_event_type="security.chunk_screening_error",
+        fail_closed=effective_fail_closed,
         chunk_chars=chunk_len,
     )
     if target is None:
-        return chunk_text
+        return ScreeningDecision(allowed=True, text=chunk_text)
 
     template_name, location = target
     try:
-        client = _get_model_armor_client(location)
-        request = modelarmor_v1.SanitizeModelResponseRequest(
-            name=template_name,
-            model_response_data=modelarmor_v1.DataItem(text=chunk_text),
-        )
-        response = client.sanitize_model_response(request=request)
-        mark_model_armor_active(True)
-        redacted_text = _extract_sdp_deidentified_text(
+        response = _call_sanitize_user_prompt(template_name, location, chunk_text)
+        decision = _inspect_chunk_sanitization_result(
             sanitization_result=response.sanitization_result,
             original_text=chunk_text,
         )
-        if redacted_text != chunk_text:
+        if decision.allowed and decision.redacted:
             logger.info("Model Armor + Cloud DLP masked sensitive infoTypes in retrieved document chunk.")
             mark_pii_filtered(True)
             record_guardrail_action("sdp", "redacted", stage="retrieval")
@@ -656,19 +797,19 @@ def sanitize_chunk_text(chunk_text: str) -> str:
                 status="redacted",
                 chunk_chars=chunk_len,
             )
-        return redacted_text
+        return decision
     except SecurityScreeningUnavailableError:
         raise
     except Exception as e:
-        logger.error(f"Model Armor chunk sanitization failed: {e}")
+        logger.error(f"Model Armor chunk screening failed: {e}")
         emit_audit_event(
             "security.chunk_screening_error",
             severity="ERROR",
-            status="screening_unavailable" if fail_closed else "error",
+            status="screening_unavailable" if effective_fail_closed else "error",
             reason="model_armor_error",
             chunk_chars=chunk_len,
         )
-        if fail_closed:
+        if effective_fail_closed:
             raise SecurityScreeningUnavailableError(
                 "Model Armor chunk sanitization failed (model_armor_error).",
                 reason="model_armor_error",
@@ -676,46 +817,303 @@ def sanitize_chunk_text(chunk_text: str) -> str:
         raise RuntimeError("Model Armor chunk sanitization failed (model_armor_error).") from e
 
 
-def sanitize_retrieved_documents(docs: Sequence[Document]) -> List[Document]:
-    """Sanitizes a sequence of retrieved `Document` chunks concurrently while preserving order and metadata.
-
-    Propagates active `contextvars` into worker threads so `request_id`, `uid`, `pii_filtered`,
-    and `guardrail_actions` correlate accurately back to the parent HTTP request.
+def sanitize_chunk_text(
+    chunk_text: str,
+    *,
+    fail_closed: Optional[bool] = None,
+) -> str:
+    """Screens and sanitizes a retrieved document chunk, returning `""` if quarantined.
 
     Args:
-        docs: Sequence of LangChain `Document` objects returned by Chroma similarity search.
+        chunk_text: Raw text content of a single retrieved Chroma `Document` chunk.
+        fail_closed: Optional override for fail-closed error handling.
 
     Returns:
-        List of new `Document` instances with sensitive spans replaced by `[INFO_TYPE]` tokens.
+        SDP-sanitized chunk string when allowed, or `""` when quarantined by threat filters.
 
     Raises:
-        SecurityScreeningUnavailableError: When `MODEL_ARMOR_FAIL_CLOSED=true` and Model Armor / Cloud DLP
-            is unconfigured or unavailable.
+        SecurityScreeningUnavailableError: If fail-closed mode is active and Model Armor is unavailable.
+        RuntimeError: If fail-closed mode is disabled, Model Armor is configured, and screening fails.
     """
-    target = ensure_screening_available(stage="retrieval")
+    decision = screen_chunk_text(chunk_text, fail_closed=fail_closed)
+    if not decision.allowed:
+        reason = decision.blocked_reason or "model_armor_policy"
+        details = next(
+            (list(dtl) for flt, _, dtl in decision.triggered_filters if flt == reason),
+            [],
+        )
+        record_guardrail_action(reason, "quarantined", stage="retrieval", details=details)
+        emit_audit_event(
+            "security.chunk_blocked",
+            severity="WARNING",
+            status="quarantined",
+            reason=reason,
+            chunk_chars=len(chunk_text),
+        )
+        return ""
+    return decision.text
+
+
+def _run_concurrent_with_context(
+    fn: Any,
+    items: Sequence[Any],
+    max_workers: int = 8,
+) -> List[Any]:
+    """Executes `fn(item)` over `items` concurrently while propagating active `contextvars`.
+
+    Args:
+        fn: Single-argument callable executed per item.
+        items: Sequence of inputs to process.
+        max_workers: Upper bound on concurrent worker threads (defaults to `8`).
+
+    Returns:
+        List of results in the same order as `items`.
+    """
+    if not items:
+        return []
+    if len(items) == 1:
+        return [fn(items[0])]
+    worker_count = min(len(items), max_workers)
+    contexts = [contextvars.copy_context() for _ in items]
+    with ThreadPoolExecutor(max_workers=worker_count) as executor:
+        return list(
+            executor.map(
+                lambda pair: pair[0].run(fn, pair[1]),
+                zip(contexts, items),
+            )
+        )
+
+
+def sanitize_retrieved_documents(
+    docs: List[Any],
+    *,
+    fail_closed: Optional[bool] = None,
+) -> List[Any]:
+    """Screens retrieved `Document` chunks concurrently, quarantining poisoned chunks and masking PII.
+
+    Propagates active `contextvars` into worker threads so `request_id`, `uid`, `pii_filtered`,
+    and `guardrail_actions` correlate accurately back to the parent HTTP request. Chunks matching
+    prompt-injection, malicious-URI, CSAM, or (when configured) RAI filters are dropped from the
+    returned list and logged via `security.chunk_blocked` without plaintext content.
+
+    Args:
+        docs: List of LangChain `Document` objects returned by Chroma similarity search.
+        fail_closed: Optional override for fail-closed error handling; defaults to `is_model_armor_fail_closed()`.
+
+    Returns:
+        Filtered list of clean `Document` instances with sensitive spans replaced by `[INFO_TYPE]` tokens.
+
+    Raises:
+        SecurityScreeningUnavailableError: When fail-closed mode is active and Model Armor / Cloud DLP
+            is unconfigured, skipped, or unavailable.
+    """
+    target = ensure_screening_available(stage="retrieval", fail_closed=fail_closed)
     if not docs:
         return []
     if target is None:
         return list(docs)
 
-    if len(docs) == 1:
-        sanitized_texts = [sanitize_chunk_text(doc.page_content or "") for doc in docs]
-    else:
-        max_workers = min(len(docs), 8)
-        contexts = [contextvars.copy_context() for _ in docs]
-        raw_texts = [doc.page_content or "" for doc in docs]
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            sanitized_texts = list(
-                executor.map(
-                    lambda item: item[0].run(sanitize_chunk_text, item[1]),
-                    zip(contexts, raw_texts),
-                )
-            )
+    raw_texts = [doc.page_content or "" for doc in docs]
+    decisions = _run_concurrent_with_context(
+        lambda txt: screen_chunk_text(txt, fail_closed=fail_closed),
+        raw_texts,
+        max_workers=8,
+    )
 
-    return [
-        Document(page_content=text, metadata=dict(doc.metadata or {}))
-        for doc, text in zip(docs, sanitized_texts)
-    ]
+    safe_docs: List[Any] = []
+    for doc, raw_text, decision in zip(docs, raw_texts, decisions):
+        metadata = dict(getattr(doc, "metadata", None) or {})
+        if not decision.allowed:
+            raw_source = str(metadata.get("source") or "unknown").strip()
+            safe_source = os.path.basename(raw_source.replace("\\", "/")) or raw_source or "unknown"
+            page = metadata.get("page") if metadata.get("page") is not None else metadata.get("page_label")
+            reason = decision.blocked_reason or "model_armor_policy"
+            details = next(
+                (list(dtl) for flt, _, dtl in decision.triggered_filters if flt == reason),
+                [],
+            )
+            logger.warning(
+                f"Quarantined retrieved chunk from '{safe_source}' (page={page}, reason={reason})."
+            )
+            record_guardrail_action(reason, "quarantined", stage="retrieval", details=details)
+            emit_audit_event(
+                "security.chunk_blocked",
+                severity="WARNING",
+                status="quarantined",
+                reason=reason,
+                source=safe_source,
+                page=page,
+                chunk_chars=len(raw_text),
+            )
+            continue
+        safe_docs.append(Document(page_content=decision.text, metadata=metadata))
+
+    return safe_docs
+
+
+def _split_oversized_text(text: str, max_chars: int = _INGEST_SEGMENT_MAX_CHARS) -> List[str]:
+    """Splits oversized extracted page text into segments `<= max_chars` along whitespace boundaries.
+
+    Preserves exact characters (including delimiters) so `"".join(segments) == text` and avoids
+    splitting tokens such as email addresses or SSNs across segment boundaries when whitespace exists.
+
+    Args:
+        text: Extracted page text string.
+        max_chars: Maximum segment length in characters (defaults to `32768`).
+
+    Returns:
+        Ordered list of text segments covering `text`.
+    """
+    if len(text) <= max_chars:
+        return [text]
+
+    segments: List[str] = []
+    start = 0
+    total_len = len(text)
+    while start < total_len:
+        end = min(start + max_chars, total_len)
+        if end < total_len:
+            split_nl = text.rfind("\n", start, end)
+            split_sp = text.rfind(" ", start, end)
+            split_at = max(split_nl, split_sp)
+            if split_at > start:
+                end = split_at + 1
+        segments.append(text[start:end])
+        start = end
+    return segments
+
+
+def _redact_ingestion_segment(
+    segment: str,
+    template_name: str,
+    location: str,
+    effective_fail_closed: bool,
+) -> str:
+    """De-identifies PII in a single page segment via Model Armor SDP (`sanitize_user_prompt`).
+
+    Ignores RAI matches on benign documents while enforcing fail-closed SDP execution checks.
+
+    Args:
+        segment: Text segment `<= 32KB` from an extracted PDF page.
+        template_name: Fully qualified Model Armor template resource name.
+        location: Validated single-region GCP identifier.
+        effective_fail_closed: Whether failures raise `SecurityScreeningUnavailableError` (HTTP 503).
+
+    Returns:
+        SDP de-identified text segment (or original text when no PII matched).
+
+    Raises:
+        SecurityScreeningUnavailableError: If fail-closed mode is enabled and SDP fails or is skipped.
+        RuntimeError: If fail-closed mode is disabled and Model Armor screening fails.
+    """
+    if not segment or not segment.strip():
+        return segment
+
+    seg_len = len(segment)
+    try:
+        response = _call_sanitize_user_prompt(template_name, location, segment)
+        return _extract_sdp_deidentified_text(
+            sanitization_result=response.sanitization_result,
+            original_text=segment,
+        )
+    except SecurityScreeningUnavailableError:
+        raise
+    except Exception as e:
+        logger.error(f"Model Armor ingestion PII redaction failed: {e}")
+        emit_audit_event(
+            "security.ingest_screening_error",
+            severity="ERROR",
+            status="screening_unavailable" if effective_fail_closed else "error",
+            reason="model_armor_error",
+            text_chars=seg_len,
+        )
+        if effective_fail_closed:
+            raise SecurityScreeningUnavailableError(
+                "Model Armor ingestion PII screening failed (model_armor_error).",
+                reason="model_armor_error",
+            ) from e
+        raise RuntimeError(
+            "Model Armor ingestion PII screening failed (model_armor_error)."
+        ) from e
+
+
+def sanitize_ingestion_texts(
+    texts: Sequence[str],
+    *,
+    fail_closed: Optional[bool] = None,
+) -> Tuple[List[str], int]:
+    """Redacts sensitive PII in extracted document page texts via Model Armor SDP prior to chunking.
+
+    Splits oversized pages (`> 32KB`) safely on whitespace boundaries, executes Model Armor
+    SDP checks concurrently (`max_workers=8`) with `contextvars` propagation, and skips
+    screening cleanly during unconfigured local development (`MODEL_ARMOR_TEMPLATE_ID=""`
+    and `fail_closed=False`).
+
+    Args:
+        texts: Sequence of extracted per-page document text strings prior to splitting/embedding.
+        fail_closed: Optional override for fail-closed availability enforcement.
+
+    Returns:
+        Tuple `(sanitized_texts, redacted_count)` where `sanitized_texts` aligns 1:1 with `texts`
+        and `redacted_count` is the number of pages modified by SDP redaction.
+
+    Raises:
+        SecurityScreeningUnavailableError: When fail-closed mode is active and Model Armor / Cloud DLP
+            is unconfigured, skipped, uses an inspect-only template, or fails upstream.
+        RuntimeError: When fail-closed mode is disabled, Model Armor is configured, and screening fails.
+    """
+    if not texts:
+        return [], 0
+
+    effective_fail_closed = (
+        is_model_armor_fail_closed() if fail_closed is None else bool(fail_closed)
+    )
+    target = ensure_screening_available(
+        stage="ingest",
+        audit_event_type="security.ingest_screening_error",
+        fail_closed=effective_fail_closed,
+    )
+    if target is None:
+        return [str(t) for t in texts], 0
+
+    template_name, location = target
+
+    # Flatten pages into <=32KB segments so large pages respect Model Armor RPC limits
+    page_segment_slices: List[Tuple[int, int]] = []
+    flat_segments: List[str] = []
+    for raw_text in texts:
+        normalized = str(raw_text)
+        segs = _split_oversized_text(normalized)
+        start_idx = len(flat_segments)
+        flat_segments.extend(segs)
+        page_segment_slices.append((start_idx, len(flat_segments)))
+
+    non_empty_indices = [idx for idx, seg in enumerate(flat_segments) if seg.strip()]
+    sanitized_segments = list(flat_segments)
+    if non_empty_indices:
+        redacted_results = _run_concurrent_with_context(
+            lambda seg: _redact_ingestion_segment(
+                seg, template_name, location, effective_fail_closed
+            ),
+            [flat_segments[idx] for idx in non_empty_indices],
+            max_workers=8,
+        )
+        for seg_idx, redacted_seg in zip(non_empty_indices, redacted_results):
+            sanitized_segments[seg_idx] = redacted_seg
+
+    sanitized_texts: List[str] = []
+    redacted_count = 0
+    for raw_text, (start_idx, end_idx) in zip(texts, page_segment_slices):
+        joined = "".join(sanitized_segments[start_idx:end_idx])
+        if joined != str(raw_text):
+            redacted_count += 1
+        sanitized_texts.append(joined)
+
+    if redacted_count > 0:
+        mark_pii_filtered(True)
+        record_guardrail_action("sdp", "redacted", stage="ingest")
+
+    return sanitized_texts, redacted_count
 
 
 __all__ = [
@@ -723,7 +1121,9 @@ __all__ = [
     "SecurityScreeningUnavailableError",
     "ensure_screening_available",
     "sanitize_chunk_text",
+    "sanitize_ingestion_texts",
     "sanitize_model_output",
     "sanitize_retrieved_documents",
+    "screen_chunk_text",
     "screen_user_prompt",
 ]

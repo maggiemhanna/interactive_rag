@@ -14,6 +14,25 @@ from src.ingest.routes import ingest, ingest_router
 app = create_app(
     title="Document Ingestion API",
     service_name="ingest-api",
+    description=(
+        "Dedicated multi-tenant PDF ingestion service handling upload validation, "
+        "pre-embedding PII/SDP redaction, text chunking, Vertex AI embeddings, and "
+        "GCS-synchronized ChromaDB persistence."
+    ),
+    openapi_tags=[
+        {
+            "name": "Ingestion",
+            "description": "Authenticated PDF document ingestion and vector indexing endpoints.",
+        },
+        {
+            "name": "Health",
+            "description": "Unauthenticated Cloud Run startup and liveness probes.",
+        },
+    ],
+    servers=[
+        {"url": "/api/ingest", "description": "HTTPS Load Balancer path"},
+        {"url": "http://localhost:8000", "description": "Local development"},
+    ],
     routers=[ingest_router],
 )
 

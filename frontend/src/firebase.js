@@ -74,6 +74,24 @@ export const firebaseConfig = {
 
 export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey);
 
+function parseBoolFlag(raw, defaultValue = false) {
+  if (typeof raw !== 'string') return defaultValue;
+  const normalized = raw.trim().toLowerCase();
+  if (['1', 'true', 'yes'].includes(normalized)) return true;
+  if (['0', 'false', 'no'].includes(normalized)) return false;
+  return defaultValue;
+}
+
+export const isEmailAuthEnabled = parseBoolFlag(
+  pickEnv('ENABLE_EMAIL_AUTH', 'VITE_ENABLE_EMAIL_AUTH', 'false'),
+  false
+);
+
+export const isSelfSignupAllowed = parseBoolFlag(
+  pickEnv('ALLOW_SELF_SIGNUP', 'VITE_ALLOW_SELF_SIGNUP', 'false'),
+  false
+);
+
 export const isLocalhost =
   typeof window !== 'undefined' &&
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
@@ -145,6 +163,10 @@ export function formatAuthError(err) {
       return `This domain (${window.location.hostname}) is not yet listed in Identity Platform Authorized Domains.`;
     case 'auth/operation-not-allowed':
       return 'This sign-in provider is not enabled yet in Google Cloud Identity Platform.';
+    case 'auth/admin-restricted-operation':
+      return 'Self-registration is disabled for this workspace. Please contact an administrator or sign in with an authorized Google account.';
+    case 'auth/user-disabled':
+      return 'This user account has been disabled. Please contact an administrator.';
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':

@@ -20,7 +20,8 @@ from typing import Any, Dict, List, Optional, Set
 
 from google.api_core import exceptions as gcs_exceptions
 
-from src.core.auth import validate_uid
+from src.core.auth import delete_identity_user, validate_uid
+from src.core.compliance.audit import emit_audit_event
 from src.core.compliance.residency import validate_gcp_region
 from src.core.context import get_request_id
 from src.core.logger import setup_logging
@@ -250,13 +251,15 @@ def get_user_data_inventory(uid: str, checkpointer: Optional[Any] = None) -> Dic
 
 
 def purge_all_user_data(uid: str, checkpointer: Optional[Any] = None) -> Dict[str, Any]:
-    """Executes GDPR Art. 17 hard erasure of all stored data and conversation memory for `uid`.
+    """Executes GDPR Art. 17 hard erasure of all stored data, conversation memory, and identity account for `uid`.
 
-    Permanently deletes:
+    Deletes storage and conversation memory FIRST so any lock/GCS failure leaves the user's
+    identity intact for retries, then permanently deletes the Identity Platform account LAST:
     1. Every live and noncurrent GCS object generation under `users/{uid}/` (`versions=True`).
     2. Local `/tmp/chroma_db/{uid}` (or local working Chroma directory) after releasing Chroma handles.
     3. Local `/tmp/uploads/{uid}` temporary upload staging directory.
     4. All `{uid}:*` multi-turn conversation checkpoints in `checkpointer` (when provided).
+    5. The user's Identity Platform / Firebase Auth account (`delete_identity_user(uid)`).
 
     Args:
         uid: Verified tenant user identifier.
@@ -264,7 +267,12 @@ def purge_all_user_data(uid: str, checkpointer: Optional[Any] = None) -> Dict[st
 
     Returns:
         Erasure summary dictionary containing deleted live/noncurrent object counts, local flags,
-        and `deleted_memory_threads`.
+        `deleted_memory_threads`, `deleted_identity_account`, and `identity_deletion_status`.
+
+    Raises:
+        LockTimeoutError: If the distributed GCS write lock cannot be acquired before wiping storage.
+        firebase_admin.exceptions.FirebaseError: If storage erasure succeeds but Identity Platform
+            account deletion fails (after emitting `dsar.erase_user_data` with `status='partial_failure'`).
     """
     safe_uid = validate_uid(uid)
     user_thread_lock = get_user_thread_lock(safe_uid)
@@ -286,6 +294,40 @@ def purge_all_user_data(uid: str, checkpointer: Optional[Any] = None) -> Dict[st
         clear_user_last_used(safe_uid)
         return had_chroma, had_uploads
 
+    def _delete_identity_last(summary: Dict[str, Any]) -> Dict[str, Any]:
+        """Deletes the Identity Platform user account after storage/memory erasure succeeds."""
+        try:
+            identity_status = delete_identity_user(safe_uid)
+        except Exception as exc:
+            logger.error(
+                f"Storage erased for uid='{safe_uid}', but Identity Platform deletion failed: {exc}"
+            )
+            emit_audit_event(
+                "dsar.erase_user_data",
+                severity="ERROR",
+                status="partial_failure",
+                http_status=500,
+                uid=safe_uid,
+                reason="identity_deletion_failed",
+                storage_backend=summary["storage_backend"],
+                deleted_gcs_live_objects=summary["deleted_gcs_live_objects"],
+                deleted_gcs_noncurrent_versions=summary["deleted_gcs_noncurrent_versions"],
+                deleted_local_chroma=summary["deleted_local_chroma"],
+                deleted_local_uploads=summary["deleted_local_uploads"],
+                deleted_memory_threads=summary["deleted_memory_threads"],
+                deleted_identity_account=False,
+                identity_deletion_status="failed",
+            )
+            with contextlib.suppress(Exception):
+                setattr(exc, "_dsar_partial_failure_audited", True)
+            raise
+
+        return {
+            **summary,
+            "deleted_identity_account": identity_status == "deleted",
+            "identity_deletion_status": identity_status,
+        }
+
     with user_thread_lock, track_active_user(safe_uid):
         bucket_name = get_bucket_name()
         if not bucket_name:
@@ -296,15 +338,17 @@ def purge_all_user_data(uid: str, checkpointer: Optional[Any] = None) -> Dict[st
                 f"(deleted_local_chroma={had_chroma}, deleted_local_uploads={had_uploads}, "
                 f"deleted_memory_threads={deleted_memory_threads})."
             )
-            return {
-                "uid": safe_uid,
-                "storage_backend": "local",
-                "deleted_gcs_live_objects": 0,
-                "deleted_gcs_noncurrent_versions": 0,
-                "deleted_local_chroma": had_chroma,
-                "deleted_local_uploads": had_uploads,
-                "deleted_memory_threads": deleted_memory_threads,
-            }
+            return _delete_identity_last(
+                {
+                    "uid": safe_uid,
+                    "storage_backend": "local",
+                    "deleted_gcs_live_objects": 0,
+                    "deleted_gcs_noncurrent_versions": 0,
+                    "deleted_local_chroma": had_chroma,
+                    "deleted_local_uploads": had_uploads,
+                    "deleted_memory_threads": deleted_memory_threads,
+                }
+            )
 
         bucket = gcs_sync._get_bucket()
         user_prefix = f"users/{safe_uid}/"
@@ -351,15 +395,17 @@ def purge_all_user_data(uid: str, checkpointer: Optional[Any] = None) -> Dict[st
             f"local_chroma={had_chroma}, local_uploads={had_uploads}, "
             f"deleted_memory_threads={deleted_memory_threads})."
         )
-        return {
-            "uid": safe_uid,
-            "storage_backend": "gcs",
-            "deleted_gcs_live_objects": deleted_live,
-            "deleted_gcs_noncurrent_versions": deleted_noncurrent,
-            "deleted_local_chroma": had_chroma,
-            "deleted_local_uploads": had_uploads,
-            "deleted_memory_threads": deleted_memory_threads,
-        }
+        return _delete_identity_last(
+            {
+                "uid": safe_uid,
+                "storage_backend": "gcs",
+                "deleted_gcs_live_objects": deleted_live,
+                "deleted_gcs_noncurrent_versions": deleted_noncurrent,
+                "deleted_local_chroma": had_chroma,
+                "deleted_local_uploads": had_uploads,
+                "deleted_memory_threads": deleted_memory_threads,
+            }
+        )
 
 
 __all__ = [

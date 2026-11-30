@@ -9,8 +9,10 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import {
+  isEmailAuthEnabled,
   isFirebaseConfigured,
   isLocalhost,
+  isSelfSignupAllowed,
   signInWithGoogle,
   signInWithEmail,
   signUpWithEmail,
@@ -67,6 +69,8 @@ export default function AuthGate({ onLocalDevLogin }) {
     }
   };
 
+  const activeMode = isSelfSignupAllowed ? mode : 'signin';
+
   const handleEmailSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -83,7 +87,7 @@ export default function AuthGate({ onLocalDevLogin }) {
 
     setEmailBusy(true);
     try {
-      if (mode === 'signup') {
+      if (activeMode === 'signup' && isSelfSignupAllowed) {
         await signUpWithEmail(email.trim(), password);
       } else {
         await signInWithEmail(email.trim(), password);
@@ -157,80 +161,86 @@ export default function AuthGate({ onLocalDevLogin }) {
           )}
         </button>
 
-        <div className="auth-divider">
-          <span>or continue with email</span>
-        </div>
-
-        <div className="tab-group" style={{ marginBottom: '1.25rem' }}>
-          <button
-            type="button"
-            className={`tab-btn ${mode === 'signin' ? 'active' : ''}`}
-            onClick={() => {
-              setMode('signin');
-              setError('');
-            }}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${mode === 'signup' ? 'active' : ''}`}
-            onClick={() => {
-              setMode('signup');
-              setError('');
-            }}
-          >
-            Create Account
-          </button>
-        </div>
-
-        <form onSubmit={handleEmailSubmit}>
-          <div className="form-group" style={{ marginBottom: '1rem' }}>
-            <label className="form-label">Email Address</label>
-            <div className="auth-input-wrapper">
-              <Mail size={16} className="auth-input-icon" />
-              <input
-                type="email"
-                className="form-input auth-input-padded"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-              />
+        {isEmailAuthEnabled && (
+          <>
+            <div className="auth-divider">
+              <span>or continue with email</span>
             </div>
-          </div>
 
-          <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-            <label className="form-label">Password</label>
-            <div className="auth-input-wrapper">
-              <Lock size={16} className="auth-input-icon" />
-              <input
-                type="password"
-                className="form-input auth-input-padded"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="submit-btn"
-            disabled={emailBusy || googleBusy}
-            style={{ width: '100%' }}
-          >
-            {emailBusy ? (
-              <>
-                <RefreshCw size={18} className="spinner" />
-                <span>{mode === 'signup' ? 'Creating Account...' : 'Signing In...'}</span>
-              </>
-            ) : (
-              <span>{mode === 'signup' ? 'Create Account' : 'Sign In with Email'}</span>
+            {isSelfSignupAllowed && (
+              <div className="tab-group" style={{ marginBottom: '1.25rem' }}>
+                <button
+                  type="button"
+                  className={`tab-btn ${activeMode === 'signin' ? 'active' : ''}`}
+                  onClick={() => {
+                    setMode('signin');
+                    setError('');
+                  }}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${activeMode === 'signup' ? 'active' : ''}`}
+                  onClick={() => {
+                    setMode('signup');
+                    setError('');
+                  }}
+                >
+                  Create Account
+                </button>
+              </div>
             )}
-          </button>
-        </form>
+
+            <form onSubmit={handleEmailSubmit}>
+              <div className="form-group" style={{ marginBottom: '1rem' }}>
+                <label className="form-label">Email Address</label>
+                <div className="auth-input-wrapper">
+                  <Mail size={16} className="auth-input-icon" />
+                  <input
+                    type="email"
+                    className="form-input auth-input-padded"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                  />
+                </div>
+              </div>
+
+              <div className="form-group" style={{ marginBottom: '1.25rem' }}>
+                <label className="form-label">Password</label>
+                <div className="auth-input-wrapper">
+                  <Lock size={16} className="auth-input-icon" />
+                  <input
+                    type="password"
+                    className="form-input auth-input-padded"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete={activeMode === 'signup' ? 'new-password' : 'current-password'}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="submit-btn"
+                disabled={emailBusy || googleBusy}
+                style={{ width: '100%' }}
+              >
+                {emailBusy ? (
+                  <>
+                    <RefreshCw size={18} className="spinner" />
+                    <span>{activeMode === 'signup' ? 'Creating Account...' : 'Signing In...'}</span>
+                  </>
+                ) : (
+                  <span>{activeMode === 'signup' ? 'Create Account' : 'Sign In with Email'}</span>
+                )}
+              </button>
+            </form>
+          </>
+        )}
 
         {/* Localhost-only helper when VITE_FIREBASE_API_KEY is not yet configured */}
         {!isFirebaseConfigured && isLocalhost && (

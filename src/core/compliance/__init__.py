@@ -16,9 +16,11 @@ if TYPE_CHECKING:
     from src.core.compliance.audit import (
         DEFAULT_AUDIT_LOG_NAME,
         emit_audit_event,
+        flush_audit_events,
         get_audit_log_name,
         hash_query,
         register_audit_listener,
+        shutdown_audit_dispatcher,
     )
     from src.core.compliance.dsar import (
         clear_user_memory,
@@ -56,9 +58,11 @@ if TYPE_CHECKING:
 _EXPORT_MAP: dict[str, str] = {
     "DEFAULT_AUDIT_LOG_NAME": "src.core.compliance.audit",
     "emit_audit_event": "src.core.compliance.audit",
+    "flush_audit_events": "src.core.compliance.audit",
     "get_audit_log_name": "src.core.compliance.audit",
     "hash_query": "src.core.compliance.audit",
     "register_audit_listener": "src.core.compliance.audit",
+    "shutdown_audit_dispatcher": "src.core.compliance.audit",
     "clear_user_memory": "src.core.compliance.dsar",
     "get_user_data_inventory": "src.core.compliance.dsar",
     "list_user_memory_threads": "src.core.compliance.dsar",

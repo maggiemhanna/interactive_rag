@@ -5,10 +5,12 @@ Handles both `multipart/form-data` binary PDF uploads and local-dev `application
 - Blocks `pdf_paths` server filesystem reads inside Cloud Run (`HTTP 403`).
 - Validates `%PDF-` magic header bytes, non-empty payloads, `MAX_UPLOAD_MB` (`HTTP 413`),
   `MAX_FILES_PER_REQUEST` (`HTTP 400`), and `MAX_CHUNKS_PER_INGEST` (`HTTP 400`).
-- Optionally archives validated PDFs to `gs://<bucket>/users/{uid}/uploads/` and guarantees
-  per-request `/tmp/uploads/{uid}/{request_uuid}` cleanup inside a `finally` block.
+- Defers optional GCS upload archiving (`ARCHIVE_UPLOADS_TO_GCS=true`, default `False`) until
+  after PDF parsing, chunk ceiling validation, and page-level PII redaction succeed, and
+  guarantees per-request `/tmp/uploads/{uid}/{request_uuid}` cleanup inside a `finally` block.
 """
 
+import asyncio
 import contextlib
 from dataclasses import dataclass
 import os
@@ -34,7 +36,7 @@ from src.core.compliance.policy import (
 )
 from src.core.config import (
     get_max_upload_mb,
-    is_archive_uploads_enabled,
+    is_archive_uploads_to_gcs_enabled,
 )
 from src.core.logger import setup_logging
 from src.core.storage import archive_upload, get_bucket_name, get_upload_user_dir
@@ -117,23 +119,78 @@ def _validate_ingest_params(
     return safe_col, safe_emb
 
 
+def _process_and_optionally_archive(
+    uid: str,
+    uploaded_files_info: List[Tuple[str, str]],
+    raw_server_paths: List[str],
+) -> Tuple[List[Document], List[str]]:
+    """Extracts, PII-redacts, chunks, and validates PDFs before optionally archiving to GCS.
+
+    Runs inside `asyncio.to_thread()` so blocking PDF parsing, Model Armor SDP RPCs, and
+    GCS I/O never stall the Uvicorn event loop. Defers `archive_upload()` until after
+    `split_pdfs()`, `validate_chunk_count()`, and PII redaction succeed, and skips
+    archiving altogether unless `ARCHIVE_UPLOADS_TO_GCS=true`.
+
+    Args:
+        uid: Verified tenant user identifier.
+        uploaded_files_info: List of `(local_tmp_path, sanitized_filename)` upload pairs.
+        raw_server_paths: List of validated local-dev filesystem PDF paths.
+
+    Returns:
+        Tuple `(all_chunks, processed_files)` ready for Chroma vector indexing.
+
+    Raises:
+        HTTPException: HTTP 400 if chunk count exceeds `MAX_CHUNKS_PER_INGEST`.
+        FileNotFoundError: When a local-dev `pdf_paths` entry does not exist on disk.
+        SecurityScreeningUnavailableError: If fail-closed PII redaction screening fails.
+    """
+    all_chunks: List[Document] = []
+    processed_files: List[str] = []
+    pending_upload_batches: List[Tuple[str, str, List[Document]]] = []
+
+    for save_path, display_name in uploaded_files_info:
+        file_chunks = split_pdfs([save_path])
+        for chunk in file_chunks:
+            chunk.metadata["source"] = display_name
+        all_chunks.extend(file_chunks)
+        validate_chunk_count(len(all_chunks))
+        pending_upload_batches.append((save_path, display_name, file_chunks))
+        processed_files.append(display_name)
+
+    for server_path in raw_server_paths:
+        file_chunks = split_pdfs([server_path])
+        all_chunks.extend(file_chunks)
+        validate_chunk_count(len(all_chunks))
+        processed_files.append(server_path)
+
+    if pending_upload_batches and get_bucket_name() and is_archive_uploads_to_gcs_enabled():
+        for save_path, display_name, file_chunks in pending_upload_batches:
+            gcs_uri = archive_upload(uid, save_path, display_name)
+            if gcs_uri:
+                for chunk in file_chunks:
+                    chunk.metadata["gcs_uri"] = gcs_uri
+
+    return all_chunks, processed_files
+
+
 async def prepare_payload(request: Request, uid: str) -> IngestPayload:
-    """Parses JSON or multipart PDF uploads, enforces upload ceilings, splits chunks, and cleans `/tmp`.
+    """Parses JSON or multipart PDF uploads, enforces upload ceilings, redacts/splits chunks, and cleans `/tmp`.
 
     Args:
         request: Incoming FastAPI `Request` (`multipart/form-data` or `application/json`).
         uid: Verified tenant user identifier.
 
     Returns:
-        `IngestPayload` containing validated document chunks and collection metadata.
+        `IngestPayload` containing PII-redacted, validated document chunks and collection metadata.
 
     Raises:
         HTTPException: HTTP 400/403/413/422/429 when validation, quota, rate-limit, or ceiling checks fail.
         FileNotFoundError: When a local-dev `pdf_paths` entry does not exist on disk.
+        SecurityScreeningUnavailableError: When fail-closed Model Armor ingestion screening fails.
     """
     content_type = request.headers.get("content-type", "")
     raw_server_paths: List[str] = []
-    uploaded_files_info: List[Tuple[str, str, Optional[str]]] = []  # (local_path, display_name, gcs_uri)
+    uploaded_files_info: List[Tuple[str, str]] = []  # (local_path, display_name)
     collection_name: str = ""
     embedding_model: str = ""
 
@@ -146,8 +203,8 @@ async def prepare_payload(request: Request, uid: str) -> IngestPayload:
         if "application/json" in content_type:
             body = await request.json()
             raw_server_paths, raw_col, raw_emb = _parse_json_body(body)
-            collection_name, embedding_model = _validate_ingest_params(
-                uid, raw_col, raw_emb
+            collection_name, embedding_model = await asyncio.to_thread(
+                _validate_ingest_params, uid, raw_col, raw_emb
             )
         elif "multipart/form-data" in content_type or "application/x-www-form-urlencoded" in content_type:
             async with request.form() as form:
@@ -161,8 +218,8 @@ async def prepare_payload(request: Request, uid: str) -> IngestPayload:
                     raw_embedding = raw_embedding[0] if raw_embedding else None
                 emb_str = raw_embedding if isinstance(raw_embedding, str) else None
 
-                collection_name, embedding_model = _validate_ingest_params(
-                    uid, col_str, emb_str
+                collection_name, embedding_model = await asyncio.to_thread(
+                    _validate_ingest_params, uid, col_str, emb_str
                 )
 
                 # Handle pdf_paths field if provided in form
@@ -185,7 +242,6 @@ async def prepare_payload(request: Request, uid: str) -> IngestPayload:
                 if valid_uploads:
                     request_upload_dir = os.path.join(user_upload_dir, uuid.uuid4().hex)
                     os.makedirs(request_upload_dir, exist_ok=True)
-                    should_archive = bool(get_bucket_name()) and is_archive_uploads_enabled()
 
                     used_names = set()
                     for idx, file_item in enumerate(valid_uploads):
@@ -203,12 +259,7 @@ async def prepare_payload(request: Request, uid: str) -> IngestPayload:
                         with open(save_path, "wb") as f:
                             f.write(content)
 
-                        gcs_uri = (
-                            archive_upload(uid, save_path, safe_name)
-                            if should_archive
-                            else None
-                        )
-                        uploaded_files_info.append((save_path, safe_name, gcs_uri))
+                        uploaded_files_info.append((save_path, safe_name))
         else:
             try:
                 body = await request.json()
@@ -220,12 +271,12 @@ async def prepare_payload(request: Request, uid: str) -> IngestPayload:
                     status_code=400,
                     detail="Unsupported Content-Type. Please send application/json or multipart/form-data.",
                 )
-            collection_name, embedding_model = _validate_ingest_params(
-                uid, raw_col, raw_emb
+            collection_name, embedding_model = await asyncio.to_thread(
+                _validate_ingest_params, uid, raw_col, raw_emb
             )
 
         validate_server_pdf_paths(raw_server_paths, uid)
-        validate_file_count(len(raw_server_paths))
+        validate_file_count(len(uploaded_files_info) + len(raw_server_paths))
 
         if not uploaded_files_info and not raw_server_paths:
             raise HTTPException(
@@ -233,26 +284,12 @@ async def prepare_payload(request: Request, uid: str) -> IngestPayload:
                 detail="No PDF files uploaded or PDF paths provided.",
             )
 
-        all_chunks: List[Document] = []
-        processed_files: List[str] = []
-
-        # 1. Load & split uploaded files (preserving source, page, and gcs_uri metadata)
-        for save_path, display_name, gcs_uri in uploaded_files_info:
-            file_chunks = split_pdfs([save_path])
-            for chunk in file_chunks:
-                chunk.metadata["source"] = display_name
-                if gcs_uri:
-                    chunk.metadata["gcs_uri"] = gcs_uri
-            all_chunks.extend(file_chunks)
-            validate_chunk_count(len(all_chunks))
-            processed_files.append(display_name)
-
-        # 2. Load & split local server paths (local dev mode only)
-        for server_path in raw_server_paths:
-            file_chunks = split_pdfs([server_path])
-            all_chunks.extend(file_chunks)
-            validate_chunk_count(len(all_chunks))
-            processed_files.append(server_path)
+        all_chunks, processed_files = await asyncio.to_thread(
+            _process_and_optionally_archive,
+            uid,
+            uploaded_files_info,
+            raw_server_paths,
+        )
 
         return IngestPayload(
             chunks=all_chunks,

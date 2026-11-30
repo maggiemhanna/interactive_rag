@@ -3,7 +3,7 @@
 Submodules:
 - `app`: Dedicated FastAPI `ingest-api` service exposing `POST /ingest` and `GET /health`.
 - `routes`: `ingest_router` hosting `POST /ingest`.
-- `schemas`: `IngestRequest` Pydantic request validation model.
+- `schemas`: `IngestRequest` and `IngestResponse` Pydantic validation models.
 - `splitter`: Pure PDF filename sanitization (`sanitize_filename`) and text chunking (`split_pdfs`).
 - `upload_parser`: Multipart/JSON upload staging, `%PDF-` verification, and ingestion ceiling enforcement.
 - `service`: ChromaDB batch indexing orchestration (`ingest_documents`) inside `user_write_lock`.
@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from src.ingest.app import main
     from src.ingest.routes import ingest, ingest_router
-    from src.ingest.schemas import IngestRequest
+    from src.ingest.schemas import IngestRequest, IngestResponse
     from src.ingest.service import ingest_documents
     from src.ingest.splitter import sanitize_filename, split_pdfs
     from src.ingest.upload_parser import IngestPayload, prepare_payload
@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 _EXPORT_MAP: dict[str, str] = {
     "IngestPayload": "src.ingest.upload_parser",
     "IngestRequest": "src.ingest.schemas",
+    "IngestResponse": "src.ingest.schemas",
     "ingest": "src.ingest.routes",
     "ingest_documents": "src.ingest.service",
     "ingest_router": "src.ingest.routes",

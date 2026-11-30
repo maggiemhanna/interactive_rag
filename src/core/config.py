@@ -184,6 +184,54 @@ def is_auth_disabled() -> bool:
     return parse_bool_env("AUTH_DISABLED", default=False)
 
 
+def is_auth_check_revoked_enabled() -> bool:
+    """Returns True when Firebase ID token verification must check session revocation (`AUTH_CHECK_REVOKED`, default `True`).
+
+    Returns:
+        Boolean indicating whether `firebase_auth.verify_id_token(..., check_revoked=...)` is enabled.
+    """
+    return parse_bool_env("AUTH_CHECK_REVOKED", default=True)
+
+
+def is_auth_require_email_verified() -> bool:
+    """Returns True when verified tokens must carry `email_verified=True` (`AUTH_REQUIRE_EMAIL_VERIFIED`, default `True`).
+
+    Returns:
+        Boolean indicating whether unverified email accounts are rejected with HTTP 403.
+    """
+    return parse_bool_env("AUTH_REQUIRE_EMAIL_VERIFIED", default=True)
+
+
+def get_auth_allowed_email_domains() -> Tuple[str, ...]:
+    """Parses optional `AUTH_ALLOWED_EMAIL_DOMAINS` CSV into a normalized lowercase tuple of domains.
+
+    Strips whitespace and any leading `@` characters while preserving declaration order.
+    An empty tuple indicates no email domain allowlist restriction is configured.
+
+    Returns:
+        Deduplicated tuple of normalized lowercase email domain names (default `()`).
+    """
+    raw = os.getenv("AUTH_ALLOWED_EMAIL_DOMAINS", "").strip()
+    if not raw:
+        return ()
+    return tuple(
+        dict.fromkeys(
+            item.strip().lstrip("@").lower()
+            for item in raw.split(",")
+            if item.strip().lstrip("@")
+        )
+    )
+
+
+def is_auth_require_explicit_role() -> bool:
+    """Returns True when users without an explicit `role`/`roles` claim are denied access (`AUTH_REQUIRE_EXPLICIT_ROLE`, default `False`).
+
+    Returns:
+        Boolean controlling whether missing role claims raise HTTP 403 instead of defaulting to `('user',)`.
+    """
+    return parse_bool_env("AUTH_REQUIRE_EXPLICIT_ROLE", default=False)
+
+
 def is_structured_logging_enabled() -> bool:
     """Returns True when application logs should be emitted as single-line GCP JSON on stdout.
 
@@ -196,15 +244,40 @@ def is_structured_logging_enabled() -> bool:
 def is_cloud_trace_enabled() -> bool:
     """Returns True when completed spans should be exported to Google Cloud Trace.
 
-    Honors explicit `CLOUD_TRACE_ENABLED` (`true`/`false`), and defaults to `True` on
-    Cloud Run (`K_SERVICE` set) and `False` during local development and offline tests.
+    Honors explicit `CLOUD_TRACE_ENABLED` (`true`/`false`), disables live network exports
+    automatically under `unittest`/`pytest` unless explicitly opted in, and defaults to `True`
+    on Cloud Run (`K_SERVICE` set) and `False` during local development.
+
+    Returns:
+        Boolean indicating whether spans should be exported to Google Cloud Trace.
     """
-    return parse_bool_env("CLOUD_TRACE_ENABLED", default=is_cloud_run())
+    default_enabled = is_cloud_run() and not (
+        "unittest" in sys.modules or "pytest" in sys.modules
+    )
+    return parse_bool_env("CLOUD_TRACE_ENABLED", default=default_enabled)
 
 
 def get_audit_log_name() -> str:
     """Returns the target GCP Cloud Logging audit log name (defaults to `'interactiverag-audit'`)."""
     return os.getenv("AUDIT_LOG_NAME", DEFAULT_AUDIT_LOG_NAME).strip() or DEFAULT_AUDIT_LOG_NAME
+
+
+def get_audit_queue_maxsize() -> int:
+    """Returns the bounded async audit dispatcher queue capacity (`AUDIT_QUEUE_MAXSIZE`, default `1000`).
+
+    Returns:
+        Positive integer queue capacity before overflowing to immediate stdout fallback.
+    """
+    return _parse_positive_int("AUDIT_QUEUE_MAXSIZE", 1000)
+
+
+def get_audit_batch_max_size() -> int:
+    """Returns the maximum number of audit records drained per worker batch (`AUDIT_BATCH_MAX_SIZE`, default `50`).
+
+    Returns:
+        Positive integer maximum batch size per Cloud Logging publish cycle.
+    """
+    return _parse_positive_int("AUDIT_BATCH_MAX_SIZE", 50)
 
 
 def is_audit_cloud_logging_enabled() -> bool:
@@ -264,9 +337,25 @@ def get_chroma_lock_timeout_seconds() -> float:
     return _parse_positive_float("CHROMA_LOCK_TIMEOUT_SECONDS", 60.0)
 
 
+def is_archive_uploads_to_gcs_enabled() -> bool:
+    """Returns True when uploaded PDFs should be archived to GCS (`ARCHIVE_UPLOADS_TO_GCS`, default `False`).
+
+    Defaults to `False` so unredacted raw PDF binaries are not retained in GCS unless
+    explicitly enabled by configuration.
+
+    Returns:
+        Boolean indicating whether validated uploaded PDFs should be archived to GCS.
+    """
+    return parse_bool_env("ARCHIVE_UPLOADS_TO_GCS", default=False)
+
+
 def is_archive_uploads_enabled() -> bool:
-    """Returns True when uploaded PDFs should be archived to GCS (`ARCHIVE_UPLOADS_TO_GCS`, default `True`)."""
-    return parse_bool_env("ARCHIVE_UPLOADS_TO_GCS", default=True)
+    """Backward-compatible alias for `is_archive_uploads_to_gcs_enabled()` (`ARCHIVE_UPLOADS_TO_GCS`, default `False`).
+
+    Returns:
+        Boolean indicating whether validated uploaded PDFs should be archived to GCS.
+    """
+    return is_archive_uploads_to_gcs_enabled()
 
 
 def is_agent_console_trace_enabled() -> bool:
@@ -388,6 +477,18 @@ def is_model_armor_fail_closed() -> bool:
     return parse_bool_env("MODEL_ARMOR_FAIL_CLOSED", default=False)
 
 
+def is_chunk_block_on_rai_enabled() -> bool:
+    """Returns True when retrieved document chunks matching Model Armor RAI filters should be quarantined (`CHUNK_BLOCK_ON_RAI`, default `False`).
+
+    Defaults to `False` to prevent false-positive filtering on benign enterprise/news/legal
+    PDFs while always enforcing prompt-injection, malicious-URI, CSAM, and SDP controls.
+
+    Returns:
+        Boolean indicating whether `rai` matches quarantine retrieved document chunks.
+    """
+    return parse_bool_env("CHUNK_BLOCK_ON_RAI", default=False)
+
+
 def get_rate_limit_ingest_per_minute() -> int:
     """Returns the maximum PDF ingestion requests permitted per user per 60-second sliding window."""
     return _parse_positive_int("RATE_LIMIT_INGEST_PER_MINUTE", 10)
@@ -459,13 +560,15 @@ __all__ = [
     "MODEL_ARMOR_TEMPLATE_ID",
     "RATE_LIMIT_INGEST_PER_MINUTE",
     "RATE_LIMIT_QUERY_PER_MINUTE",
-    "SRC_DIR",
     "TRUE_ENV_VALUES",
     "get_agent_recursion_limit",
     "get_allowed_embedding_models",
     "get_allowed_llm_models",
     "get_allowed_origins",
+    "get_audit_batch_max_size",
     "get_audit_log_name",
+    "get_audit_queue_maxsize",
+    "get_auth_allowed_email_domains",
     "get_bucket_name",
     "get_chroma_lock_timeout_seconds",
     "get_chroma_lock_ttl_seconds",
@@ -495,8 +598,13 @@ __all__ = [
     "get_upload_tmp_root",
     "is_agent_console_trace_enabled",
     "is_archive_uploads_enabled",
+    "is_archive_uploads_to_gcs_enabled",
     "is_audit_cloud_logging_enabled",
+    "is_auth_check_revoked_enabled",
     "is_auth_disabled",
+    "is_auth_require_email_verified",
+    "is_auth_require_explicit_role",
+    "is_chunk_block_on_rai_enabled",
     "is_cloud_run",
     "is_cloud_trace_enabled",
     "is_model_armor_fail_closed",

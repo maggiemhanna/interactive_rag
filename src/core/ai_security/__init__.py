@@ -15,8 +15,10 @@ if TYPE_CHECKING:
         SecurityScreeningUnavailableError,
         ensure_screening_available,
         sanitize_chunk_text,
+        sanitize_ingestion_texts,
         sanitize_model_output,
         sanitize_retrieved_documents,
+        screen_chunk_text,
         screen_user_prompt,
     )
     from src.core.ai_security.guardrails import (
@@ -48,8 +50,10 @@ _EXPORT_MAP: dict[str, str] = {
     "SecurityScreeningUnavailableError": "src.core.ai_security.armor",
     "ensure_screening_available": "src.core.ai_security.armor",
     "sanitize_chunk_text": "src.core.ai_security.armor",
+    "sanitize_ingestion_texts": "src.core.ai_security.armor",
     "sanitize_model_output": "src.core.ai_security.armor",
     "sanitize_retrieved_documents": "src.core.ai_security.armor",
+    "screen_chunk_text": "src.core.ai_security.armor",
     "screen_user_prompt": "src.core.ai_security.armor",
     "EMPTY_RETRIEVAL_MARKER": "src.core.ai_security.guardrails",
     "format_retrieved_chunks": "src.core.ai_security.guardrails",

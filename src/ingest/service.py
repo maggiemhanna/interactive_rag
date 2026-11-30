@@ -36,9 +36,17 @@ def ingest_documents(
 
     Args:
         uid: Verified tenant user identifier.
-        documents: List of split `Document` chunks to embed and store.
+        documents: List of PII-redacted, split `Document` chunks to embed and store.
         collection_name: Validated target Chroma collection identifier.
         embedding_model: Optional approved Vertex AI embedding model identifier.
+
+    Returns:
+        None.
+
+    Raises:
+        ValueError: If `embedding_model` is unapproved or `collection_name` is invalid.
+        HTTPException: HTTP 403 if the user collection quota is reached while holding the write lock.
+        LockTimeoutError: If the distributed GCS write lock cannot be acquired in time.
     """
     safe_embedding_model = validate_embedding_model(embedding_model)
     with user_write_lock(uid) as persist_directory:
@@ -90,8 +98,10 @@ def ingest_documents(
                                 "embedding_model": resolved_embedding_model,
                             }
                         )
-                except Exception:
-                    pass
+                except Exception as meta_err:
+                    logger.warning(
+                        f"Unable to persist embedding_model metadata on collection '{collection_name}': {meta_err}"
+                    )
 
                 logger.info(
                     f"Successfully added {total_chunks} documents to collection '{collection_name}' in '{persist_directory}'."

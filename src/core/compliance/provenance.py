@@ -99,7 +99,7 @@ class GuardrailAction(BaseModel):
     label: str = Field(..., description="Human-readable filter name")
     action: str = Field(
         ...,
-        description="Action taken by the guardrail ('blocked' or 'redacted')",
+        description="Action taken by the guardrail ('blocked', 'quarantined', or 'redacted')",
     )
     stage: str = Field(
         ...,
@@ -153,7 +153,7 @@ class ComplianceMetadata(BaseModel):
     )
     guardrail_actions: List[GuardrailAction] = Field(
         default_factory=list,
-        description="All Cloud Model Armor and Gemini safety actions (blocks or redactions) triggered on this turn",
+        description="All Cloud Model Armor and Gemini safety actions (blocks, quarantines, or redactions) triggered on this turn",
     )
     request_id: str = Field(..., description="End-to-end audit correlation identifier")
 
@@ -178,7 +178,11 @@ def build_compliance_metadata(
         Populated `ComplianceMetadata` instance ready for JSON serialization or SSE emission.
     """
     raw_actions = get_guardrail_actions()
-    was_blocked = any(item.get("action") == "blocked" for item in raw_actions)
+    was_blocked = any(
+        item.get("action") == "blocked"
+        and item.get("stage", "output") in {"input", "model", "output"}
+        for item in raw_actions
+    )
     retrieved_chunks = get_retrieved_chunks_count()
     citation_count = 0 if was_blocked else count_inline_citations(answer)
     has_evidence = (retrieved_chunks > 0) or has_thread_retrieved_chunks(
