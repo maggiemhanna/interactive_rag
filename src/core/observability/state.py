@@ -2,9 +2,10 @@
 
 Stores and retrieves per-request observability state (`get_elapsed_latency_ms`, `record_ttft`,
 `get_ttft_ms`, `record_tool_call`, `get_tool_calls_count`, `record_retrieval_scores`,
-`get_retrieval_scores_summary`, `record_token_usage`, `get_token_usage_summary`, `record_span`,
-`get_recorded_spans`, `get_stage_latency_ms`) on the active `RequestContext` (`src/core/context.py`)
-so both `tracing.py` and `telemetry.py` can read and update request state without circular imports.
+`get_retrieval_scores_summary`, `record_quarantined_chunks`, `get_quarantined_chunks_count`,
+`record_token_usage`, `get_token_usage_summary`, `record_span`, `get_recorded_spans`,
+`get_stage_latency_ms`) on the active `RequestContext` (`src/core/context.py`) so both
+`tracing.py` and `telemetry.py` can read and update request state without circular imports.
 """
 
 import time
@@ -99,6 +100,33 @@ def get_retrieval_scores_summary() -> Dict[str, Optional[float]]:
         }
 
 
+def record_quarantined_chunks(count: int) -> None:
+    """Accumulates the count of retrieved document chunks quarantined by security screening.
+
+    Args:
+        count: Non-negative count of chunks dropped during retrieval sanitization.
+    """
+    ctx = get_request_context()
+    if ctx is not None and count > 0:
+        with ctx.lock:
+            ctx.data["quarantined_chunks_count"] = (
+                int(ctx.data.get("quarantined_chunks_count", 0)) + int(count)
+            )
+
+
+def get_quarantined_chunks_count() -> int:
+    """Returns the total count of retrieved chunks quarantined during the active request.
+
+    Returns:
+        Integer count of quarantined chunks (defaults to `0` when unbound or none quarantined).
+    """
+    ctx = get_request_context()
+    if ctx is None:
+        return 0
+    with ctx.lock:
+        return int(ctx.data.get("quarantined_chunks_count", 0))
+
+
 def record_token_usage(
     input_tokens: int = 0,
     output_tokens: int = 0,
@@ -186,12 +214,14 @@ def get_stage_latency_ms() -> Dict[str, float]:
 
 __all__ = [
     "get_elapsed_latency_ms",
+    "get_quarantined_chunks_count",
     "get_recorded_spans",
     "get_retrieval_scores_summary",
     "get_stage_latency_ms",
     "get_token_usage_summary",
     "get_tool_calls_count",
     "get_ttft_ms",
+    "record_quarantined_chunks",
     "record_retrieval_scores",
     "record_span",
     "record_token_usage",

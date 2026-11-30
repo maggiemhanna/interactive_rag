@@ -22,6 +22,7 @@ from src.core.ai_security.guardrails import (
     validate_embedding_model,
 )
 from src.core.compliance.state import record_retrieved_chunks
+from src.core.observability.state import record_quarantined_chunks
 from src.core.observability.telemetry import record_retrieval_metrics
 from src.core.observability.tracing import start_span
 from src.core.storage import (
@@ -92,8 +93,11 @@ def get_retriever_tool(
             docs, scored = similarity_search_with_scores(vectorstore, query, k=k)
             metrics = record_retrieval_metrics(scored, is_tool_call=True)
             safe_docs = sanitize_retrieved_documents(docs)
+            quarantined_chunks = max(0, len(docs) - len(safe_docs))
             record_retrieved_chunks(len(safe_docs))
+            record_quarantined_chunks(quarantined_chunks)
             span["attributes"]["retrieved_chunks"] = len(safe_docs)
+            span["attributes"]["quarantined_chunks"] = quarantined_chunks
             if metrics.get("top_similarity_score") is not None:
                 span["attributes"]["top_similarity_score"] = metrics["top_similarity_score"]
             return format_retrieved_chunks(safe_docs)

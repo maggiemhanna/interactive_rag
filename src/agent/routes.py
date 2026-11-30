@@ -4,13 +4,13 @@ Exposes authenticated `POST /agent` (grounded JSON or Server-Sent Events) and
 `POST /agent/stream` (dedicated SSE stream) on `agent-api`.
 """
 
-from typing import Any
+from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from src.agent.memory import MEMORY_SAVER
-from src.agent.schemas import AgentRequest
+from src.agent.schemas import AgentRequest, AgentResponse
 from src.agent.service import (
     SSE_HEADERS,
     emit_agent_query_events,
@@ -25,7 +25,8 @@ from src.core.ai_security.safety import (
     INTERNAL_ERROR_MESSAGE,
     SCREENING_UNAVAILABLE_MESSAGE,
 )
-from src.core.auth import get_current_user
+from src.core.app_factory import ErrorResponse
+from src.core.auth import AuthenticatedUser, require_roles
 from src.core.compliance.audit import emit_audit_event
 from src.core.compliance.policy import enforce_query_rate_limit
 from src.core.compliance.provenance import build_compliance_metadata
@@ -37,13 +38,75 @@ logger = setup_logging(name="agent.routes")
 
 agent_router = APIRouter()
 
+_SSE_STREAM_RESPONSE: Dict[str, Any] = {
+    "description": (
+        "Server-Sent Events (`text/event-stream`) yielding message events, a terminal "
+        "`compliance` provenance frame, and `data: [DONE]`."
+    ),
+    "content": {
+        "text/event-stream": {
+            "schema": {
+                "type": "string",
+                "example": (
+                    'data: {"event": "message", "message": {"type": "ai", "content": "..."}}\n\n'
+                    "data: [DONE]\n\n"
+                ),
+            }
+        }
+    },
+}
 
-@agent_router.post("/agent")
+_AGENT_ERROR_RESPONSES: Dict[int | str, Dict[str, Any]] = {
+    401: {
+        "model": ErrorResponse,
+        "description": "Missing, malformed, expired, revoked, or invalid Bearer ID token.",
+    },
+    403: {
+        "model": ErrorResponse,
+        "description": "Insufficient role permissions, unverified email, or blocked email domain.",
+    },
+    404: {
+        "model": ErrorResponse,
+        "description": "Requested Chroma collection was not found for the authenticated user.",
+    },
+    409: {
+        "model": ErrorResponse,
+        "description": "Distributed tenant ChromaDB lock contention timeout.",
+    },
+    422: {
+        "model": ErrorResponse,
+        "description": "Request payload failed schema, model allowlist, or guardrail validation.",
+    },
+    429: {
+        "model": ErrorResponse,
+        "description": "Per-user query rate limit exceeded.",
+    },
+    500: {
+        "model": ErrorResponse,
+        "description": "Sanitized internal server error.",
+    },
+    503: {
+        "model": ErrorResponse,
+        "description": "Model Armor / Cloud DLP screening or identity verification unavailable.",
+    },
+}
+
+
+@agent_router.post(
+    "/agent",
+    response_model=AgentResponse,
+    tags=["Agent"],
+    summary="Run an Agentic RAG turn (JSON or SSE stream)",
+    responses={
+        200: _SSE_STREAM_RESPONSE,
+        **_AGENT_ERROR_RESPONSES,
+    },
+)
 def agent(
     request: AgentRequest,
-    uid: str = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_roles("viewer", "user", "admin")),
 ) -> Any:
-    """Executes an Agentic RAG turn for `uid`, returning grounded JSON or an SSE `StreamingResponse`.
+    """Executes an Agentic RAG turn for `user`, returning grounded JSON or an SSE `StreamingResponse`.
 
     Pre-validates per-user query rate limits, Model Armor fail-closed configuration, and the
     tenant's synced ChromaDB collection before starting execution so rate-limited, unscreened,
@@ -51,11 +114,18 @@ def agent(
 
     Args:
         request: Validated `AgentRequest` specifying `query`, `collection_name`, models, and `stream`.
-        uid: Verified tenant user identifier injected by `get_current_user`.
+        user: Verified `AuthenticatedUser` satisfying RBAC (`viewer`, `user`, or `admin`).
 
     Returns:
-        JSON dictionary (conforming to `AgentResponse`) when `stream=False`, or `StreamingResponse` when `stream=True`.
+        JSON dictionary conforming to `AgentResponse` when `stream=False`, or an SSE
+        `StreamingResponse` when `stream=True`.
+
+    Raises:
+        HTTPException: With status `401`/`403` on auth/RBAC denial, `404` when the collection
+            does not exist, `409` on distributed lock timeout, `429` on rate-limit excess,
+            `503` when fail-closed security screening is unavailable, or `500` on unexpected errors.
     """
+    uid = user if isinstance(user, str) else user.uid
     scoped_thread_id = f"{uid}:{request.thread_id}"
     try:
         enforce_query_rate_limit(uid)
@@ -191,21 +261,34 @@ def agent(
         raise HTTPException(status_code=500, detail=INTERNAL_ERROR_MESSAGE)
 
 
-@agent_router.post("/agent/stream")
+@agent_router.post(
+    "/agent/stream",
+    response_class=StreamingResponse,
+    tags=["Agent"],
+    summary="Stream an Agentic RAG turn via Server-Sent Events",
+    responses={
+        200: _SSE_STREAM_RESPONSE,
+        **_AGENT_ERROR_RESPONSES,
+    },
+)
 def agent_stream(
     request: AgentRequest,
-    uid: str = Depends(get_current_user),
-) -> Any:
+    user: AuthenticatedUser = Depends(require_roles("viewer", "user", "admin")),
+) -> StreamingResponse:
     """Dedicated Server-Sent Events (`text/event-stream`) endpoint forcing `stream=True`.
 
     Args:
         request: Validated `AgentRequest` payload.
-        uid: Verified tenant user identifier injected by `get_current_user`.
+        user: Verified `AuthenticatedUser` satisfying RBAC (`viewer`, `user`, or `admin`).
 
     Returns:
         `StreamingResponse` yielding SSE `message`, `compliance`, and `[DONE]` frames.
+
+    Raises:
+        HTTPException: Same error status codes (`401`, `403`, `404`, `409`, `429`, `500`, `503`)
+            as `POST /agent` if pre-flight checks fail before streaming starts.
     """
-    return agent(request=request.model_copy(update={"stream": True}), uid=uid)
+    return agent(request=request.model_copy(update={"stream": True}), user=user)
 
 
 __all__ = ["agent", "agent_router", "agent_stream"]

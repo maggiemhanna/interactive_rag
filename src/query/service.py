@@ -10,6 +10,7 @@ from src.core.ai_security.armor import sanitize_retrieved_documents
 from src.core.compliance.state import record_retrieved_chunks
 from src.core.context import scrub_query_fields
 from src.core.logger import setup_logging
+from src.core.observability.state import record_quarantined_chunks
 from src.core.observability.telemetry import record_retrieval_metrics
 from src.core.observability.tracing import start_span
 from src.core.storage import (
@@ -43,6 +44,8 @@ def search_collection(
 
     Raises:
         FileNotFoundError: If `collection_name` does not exist for `uid`.
+        LockTimeoutError: If the distributed tenant read lock cannot be acquired in time.
+        SecurityScreeningUnavailableError: If `MODEL_ARMOR_FAIL_CLOSED=true` and screening fails.
     """
     with user_read_lock(uid) as persist_directory:
         with start_span(
@@ -61,7 +64,9 @@ def search_collection(
             metrics = record_retrieval_metrics(scored, is_tool_call=False)
 
             safe_docs = sanitize_retrieved_documents(docs)
+            quarantined_chunks = max(0, len(docs) - len(safe_docs))
             record_retrieved_chunks(len(safe_docs))
+            record_quarantined_chunks(quarantined_chunks)
             results = [
                 {
                     "page_content": doc.page_content,
@@ -70,6 +75,7 @@ def search_collection(
                 for doc in safe_docs
             ]
             span["attributes"]["results_count"] = len(results)
+            span["attributes"]["quarantined_chunks"] = quarantined_chunks
             if metrics.get("top_similarity_score") is not None:
                 span["attributes"]["top_similarity_score"] = metrics["top_similarity_score"]
 

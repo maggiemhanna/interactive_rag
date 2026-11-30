@@ -1,10 +1,11 @@
-"""Pydantic request schema for Vectorstore Similarity Search (`src.query.schemas`).
+"""Pydantic request and response schemas for Vectorstore Similarity Search (`src.query.schemas`).
 
 Enforces strict collection identifier, query length, top-k (`1..50`), and approved
-Vertex AI embedding model guardrails at API deserialization time.
+Vertex AI embedding model guardrails at API deserialization time, and defines the
+OpenAPI-typed `QueryResultItem` and `QueryResponse` contracts.
 """
 
-from typing import Annotated
+from typing import Annotated, Any, Dict, List
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field
 
@@ -39,5 +40,35 @@ class QueryRequest(BaseModel):
     )
 
 
-__all__ = ["QueryRequest"]
+class QueryResultItem(BaseModel):
+    """Single sanitized document chunk returned by `POST /query`."""
+
+    page_content: str = Field(
+        ...,
+        description="Cloud DLP-sanitized text content of the matching document chunk.",
+    )
+    metadata: Dict[str, Any] = Field(
+        default_factory=dict,
+        description="Chunk metadata dictionary (including `source` filename and 0-indexed `page`).",
+    )
+
+
+class QueryResponse(BaseModel):
+    """Structured JSON response returned by `POST /query`."""
+
+    status: str = Field(default="success", description="Request execution status label.")
+    query: str = Field(..., description="Validated search query text.")
+    collection_name: str = Field(..., description="Target Chroma collection name.")
+    results_count: int = Field(
+        ...,
+        ge=0,
+        description="Number of returned document chunks after security screening.",
+    )
+    results: List[QueryResultItem] = Field(
+        default_factory=list,
+        description="Ordered list of sanitized matching chunks.",
+    )
+
+
+__all__ = ["QueryRequest", "QueryResponse", "QueryResultItem"]
 

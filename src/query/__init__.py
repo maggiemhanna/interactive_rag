@@ -1,7 +1,7 @@
 """Vectorstore similarity search package (`src.query`).
 
 Submodules:
-- `schemas`: `QueryRequest` Pydantic model with query length, `k`, and model allowlist guardrails.
+- `schemas`: `QueryRequest`, `QueryResultItem`, and `QueryResponse` Pydantic models.
 - `service`: `search_collection` top-`k` ChromaDB search with Cloud DLP / SDP chunk masking.
 - `routes`: `query_router` exposing `POST /query` mounted on `agent-api`.
 """
@@ -11,11 +11,13 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from src.query.routes import query, query_router
-    from src.query.schemas import QueryRequest
+    from src.query.schemas import QueryRequest, QueryResponse, QueryResultItem
     from src.query.service import search_collection
 
 _EXPORT_MAP: dict[str, str] = {
     "QueryRequest": "src.query.schemas",
+    "QueryResponse": "src.query.schemas",
+    "QueryResultItem": "src.query.schemas",
     "query": "src.query.routes",
     "query_router": "src.query.routes",
     "search_collection": "src.query.service",

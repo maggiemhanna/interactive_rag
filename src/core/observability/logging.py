@@ -128,6 +128,7 @@ class GCPJsonFormatter(logging.Formatter):
     """Formats `LogRecord` instances as single-line Google Cloud Logging structured JSON."""
 
     def __init__(self) -> None:
+        """Initializes the formatter with a `RequestContextLogFilter` instance."""
         super().__init__()
         self._context_filter = RequestContextLogFilter()
 

@@ -33,7 +33,7 @@ from src.core.config import (
 )
 from src.core.context import scrub_query_fields
 from src.core.logger import setup_logging
-from src.core.observability.state import record_ttft
+from src.core.observability.state import get_quarantined_chunks_count, record_ttft
 from src.core.observability.telemetry import emit_telemetry_event
 from src.core.storage import has_sqlite, user_read_lock
 
@@ -86,6 +86,7 @@ def emit_agent_query_events(
         pii_filtered=compliance_meta["pii_filtered"],
         guardrail_actions=guardrail_actions,
     )
+    quarantined_chunks = get_quarantined_chunks_count()
     emit_telemetry_event(
         "agent.query",
         uid=uid,
@@ -97,6 +98,7 @@ def emit_agent_query_events(
         answer_chars=len(final_answer),
         grounded=compliance_meta["grounded"],
         citation_count=compliance_meta["citation_count"],
+        quarantined_chunks=quarantined_chunks,
     )
 
 

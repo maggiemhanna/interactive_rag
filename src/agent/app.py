@@ -17,9 +17,45 @@ from src.core.config import AGENT_PORT, get_service_port, is_reload_enabled
 from src.manage.routes import manage_router
 from src.query.routes import query_router
 
+_AGENT_API_DESCRIPTION = (
+    "Interactive Read & Control-Plane service for multi-tenant Agentic RAG. "
+    "Requires Google Identity Platform / Firebase Bearer JWT authentication (except `/health`) "
+    "and enforces RBAC, Model Armor screening, Cloud DLP redaction, EU AI Act Art. 50 "
+    "provenance metadata, and GDPR Art. 15/17 self-service DSAR controls."
+)
+
+_AGENT_OPENAPI_TAGS = [
+    {
+        "name": "Health",
+        "description": "Shallow unauthenticated container liveness and readiness probe.",
+    },
+    {
+        "name": "Agent",
+        "description": "Hardened LangGraph Agentic RAG Q&A (synchronous JSON and SSE streaming).",
+    },
+    {
+        "name": "Query",
+        "description": "Direct top-k vectorstore similarity search with Cloud DLP sanitization.",
+    },
+    {
+        "name": "Collections",
+        "description": "Tenant-isolated ChromaDB collection listing and deletion.",
+    },
+    {
+        "name": "Compliance",
+        "description": "GDPR Art. 15 Right of Access and Art. 17 Right to Erasure endpoints.",
+    },
+]
+
 app = create_app(
     title="Agentic RAG API",
     service_name="agent-api",
+    description=_AGENT_API_DESCRIPTION,
+    openapi_tags=_AGENT_OPENAPI_TAGS,
+    servers=[
+        {"url": "/api/agent", "description": "HTTPS Load Balancer path"},
+        {"url": f"http://localhost:{AGENT_PORT}", "description": "Local development"},
+    ],
     routers=[
         agent_router,
         query_router,
