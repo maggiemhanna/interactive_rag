@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1860" height="1190" viewBox="0 0 1860 1190" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+  <title>Document Ingestion, Pre-Embedding PII Redaction, KMS CMEK &amp; GDPR Art. 17 Erasure</title>
+  <desc>Pre-chunking Model Armor SDP redaction (fail-closed 503), if_generation_match=0 lock, 90d KMS CMEK, and Storage-First/Identity-Last DSAR</desc>
+  <defs>
+    <filter id="card-shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.07"/>
+    </filter>
+    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <marker id="arrow-0f766e" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0F766E"/>
+    </marker>
+    <marker id="arrow-15803d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrow-1d4ed8" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1D4ED8"/>
+    </marker>
+    <marker id="arrow-4338ca" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4338CA"/>
+    </marker>
+    <marker id="arrow-6d28d9" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#6D28D9"/>
+    </marker>
+    <marker id="arrow-b45309" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#B45309"/>
+    </marker>
+    <marker id="arrow-b91c1c" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#B91C1C"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1860" height="1190" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <rect x="24" y="16" width="1812" height="58" rx="10" fill="url(#header-grad)"/>
+  <text x="44" y="42" fill="#FFFFFF" font-size="18" font-weight="700">Document Ingestion, Pre-Embedding PII Redaction, KMS CMEK &amp; GDPR Art. 17 Erasure</text>
+  <text x="44" y="62" fill="#CBD5E1" font-size="12" font-weight="400">Pre-chunking Model Armor SDP redaction (fail-closed 503), if_generation_match=0 lock, 90d KMS CMEK, and Storage-First/Identity-Last DSAR</text>
+  <rect x="1604" y="30" width="214" height="28" rx="14" fill="#1D4ED8" stroke="#60A5FA" stroke-width="1"/>
+  <text x="1711" y="48" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">DATA &amp; PRIVACY FLOW</text>
+  <rect x="24" y="96" width="1812" height="564" rx="12" fill="#DBEAFE" fill-opacity="0.45" stroke="#1D4ED8" stroke-width="2"/>
+  <rect x="36" y="106" width="555" height="24" rx="6" fill="#1D4ED8"/>
+  <text x="48" y="122" fill="#FFFFFF" font-size="12" font-weight="700">PART A — DOCUMENT INGESTION, PRE-EMBEDDING PII REDACTION &amp; KMS CMEK STORAGE</text>
+  <text x="601" y="122" fill="#1E3A8A" font-size="11" font-weight="600">POST /ingest (Extract &amp; Redact Pages -&gt; Split, Lock, Embed &amp; CMEK Sync)</text>
+  <rect x="24" y="680" width="1812" height="404" rx="12" fill="#FEE2E2" fill-opacity="0.45" stroke="#B91C1C" stroke-width="2"/>
+  <rect x="36" y="690" width="427" height="24" rx="6" fill="#B91C1C"/>
+  <text x="48" y="706" fill="#FFFFFF" font-size="12" font-weight="700">PART B — GDPR ART. 17 HARD ERASURE &amp; SAFE RETRY INVARIANT</text>
+  <text x="473" y="706" fill="#7F1D1D" font-size="11" font-weight="600">DELETE /compliance/my-data (Wipe GCS + Local + Memory FIRST -&gt; Delete Identity Account LAST)</text>
+  <rect x="44" y="148" width="330" height="195" rx="10" fill="#FFFFFF" stroke="#4338CA" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="44" y="148" width="330" height="28" rx="10" fill="#E0E7FF"/>
+  <rect x="44" y="166" width="330" height="10" fill="#E0E7FF"/>
+  <line x1="44" y1="176" x2="374" y2="176" stroke="#4338CA" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="63" cy="162" r="10" fill="#4F46E5"/>
+  <text x="63" y="166" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">1</text>
+  <text x="79" y="167" fill="#1E1B4B" font-size="12" font-weight="700">Auth &amp; RBAC Gate</text>
+  <rect x="330" y="153" width="36" height="18" rx="9" fill="#4F46E5"/>
+  <text x="348.0" y="165.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">AUTH</text>
+  <text x="56" y="192" fill="#1E293B" font-size="11" font-weight="500">POST /ingest (multipart / JSON)</text>
+  <text x="56" y="208" fill="#1E293B" font-size="11" font-weight="500">HTTPBearer RS256 JWT +</text>
+  <text x="56" y="224" fill="#1E293B" font-size="11" font-weight="500">  check_revoked=True</text>
+  <text x="56" y="240" fill="#1E293B" font-size="11" font-weight="500">require_roles(&quot;user&quot;, &quot;admin&quot;)</text>
+  <text x="56" y="256" fill="#1E293B" font-size="11" font-weight="500">  (viewer -&gt; HTTP 403)</text>
+  <text x="56" y="272" fill="#B91C1C" font-size="11" font-weight="700">Disabled/unverified -&gt; 403</text>
+  <text x="56" y="288" fill="#1E293B" font-size="11" font-weight="500">OpenAPI requestBody + ErrorResp</text>
+  <rect x="404" y="148" width="330" height="195" rx="10" fill="#FFFFFF" stroke="#B45309" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="404" y="148" width="330" height="28" rx="10" fill="#FEF3C7"/>
+  <rect x="404" y="166" width="330" height="10" fill="#FEF3C7"/>
+  <line x1="404" y1="176" x2="734" y2="176" stroke="#B45309" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="423" cy="162" r="10" fill="#D97706"/>
+  <text x="423" y="166" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">2</text>
+  <text x="439" y="167" fill="#451A03" font-size="12" font-weight="700">Quotas &amp; Guardrails</text>
+  <rect x="684" y="153" width="42" height="18" rx="9" fill="#D97706"/>
+  <text x="705.0" y="165.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">LIMIT</text>
+  <text x="416" y="192" fill="#1E293B" font-size="11" font-weight="500">Rate limit: 10 req/min (429)</text>
+  <text x="416" y="208" fill="#1E293B" font-size="11" font-weight="500">Collection quota: &lt;=20 (403)</text>
+  <text x="416" y="224" fill="#1E293B" font-size="11" font-weight="500">MAX_FILES_PER_REQUEST (10)</text>
+  <text x="416" y="240" fill="#1E293B" font-size="11" font-weight="500">%PDF- magic bytes + &lt;=20 MiB</text>
+  <text x="416" y="256" fill="#1E293B" font-size="11" font-weight="500">Stage in /tmp/uploads/{uid}/{id}</text>
+  <text x="416" y="272" fill="#1E293B" font-size="11" font-weight="500">Cleaned deterministically in</text>
+  <text x="416" y="288" fill="#1E293B" font-size="11" font-weight="500">  try...finally block</text>
+  <rect x="764" y="148" width="330" height="195" rx="10" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="764" y="148" width="330" height="28" rx="10" fill="#DBEAFE"/>
+  <rect x="764" y="166" width="330" height="10" fill="#DBEAFE"/>
+  <line x1="764" y1="176" x2="1094" y2="176" stroke="#1D4ED8" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="783" cy="162" r="10" fill="#2563EB"/>
+  <text x="783" y="166" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">3</text>
+  <text x="799" y="167" fill="#1E3A8A" font-size="12" font-weight="700">Page Extract &amp; Cap</text>
+  <rect x="1044" y="153" width="42" height="18" rx="9" fill="#2563EB"/>
+  <text x="1065.0" y="165.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">PARSE</text>
+  <text x="776" y="192" fill="#1E293B" font-size="11" font-weight="500">PyPDFLoader page extraction</text>
+  <text x="776" y="208" fill="#1E293B" font-size="11" font-weight="500">Enforce MAX_CHUNKS_PER_INGEST</text>
+  <text x="776" y="224" fill="#1E293B" font-size="11" font-weight="500">  (1000) BEFORE any lock/write</text>
+  <text x="776" y="240" fill="#1E293B" font-size="11" font-weight="500">asyncio.to_thread keeps</text>
+  <text x="776" y="256" fill="#1E293B" font-size="11" font-weight="500">  GET /health liveness fast</text>
+  <text x="776" y="272" fill="#1D4ED8" font-size="11" font-weight="700">Raw PDFs NOT archived yet</text>
+  <text x="776" y="288" fill="#1E293B" font-size="11" font-weight="500">  (prevents orphan PII leaks)</text>
+  <rect x="1124" y="148" width="345" height="195" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="1124" y="148" width="345" height="28" rx="10" fill="#EDE9FE"/>
+  <rect x="1124" y="166" width="345" height="10" fill="#EDE9FE"/>
+  <line x1="1124" y1="176" x2="1469" y2="176" stroke="#6D28D9" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="1143" cy="162" r="10" fill="#7C3AED"/>
+  <text x="1143" y="166" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">4</text>
+  <text x="1159" y="167" fill="#3B0764" font-size="12" font-weight="700">Pre-Embed SDP Redact</text>
+  <rect x="1408" y="153" width="53" height="18" rx="9" fill="#7C3AED"/>
+  <text x="1434.5" y="165.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">PII/SDP</text>
+  <text x="1136" y="192" fill="#1E293B" font-size="11" font-weight="500">Page-level sanitize_ingestion_texts</text>
+  <text x="1136" y="208" fill="#1E293B" font-size="11" font-weight="500">  via PSC (ThreadPoolExecutor=8)</text>
+  <text x="1136" y="224" fill="#1E293B" font-size="11" font-weight="500">Calls sanitize_user_prompt SDP</text>
+  <text x="1136" y="240" fill="#1E293B" font-size="11" font-weight="500">Masks PII -&gt; [INFO_TYPE] BEFORE</text>
+  <text x="1136" y="256" fill="#1E293B" font-size="11" font-weight="500">  splitting &amp; BEFORE embeddings!</text>
+  <text x="1136" y="272" fill="#B91C1C" font-size="11" font-weight="700">Fail-closed HTTP 503 if skipped</text>
+  <text x="1136" y="288" fill="#1E293B" font-size="11" font-weight="500">Audit: security.ingest_dlp_redacted</text>
+  <rect x="1499" y="148" width="316" height="195" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="1499" y="148" width="316" height="28" rx="10" fill="#EDE9FE"/>
+  <rect x="1499" y="166" width="316" height="10" fill="#EDE9FE"/>
+  <line x1="1499" y1="176" x2="1815" y2="176" stroke="#6D28D9" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="1518" cy="162" r="10" fill="#7C3AED"/>
+  <text x="1518" y="166" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">5</text>
+  <text x="1534" y="167" fill="#3B0764" font-size="12" font-weight="700">Chunk Splitting</text>
+  <rect x="1765" y="153" width="42" height="18" rx="9" fill="#7C3AED"/>
+  <text x="1786.0" y="165.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">SPLIT</text>
+  <text x="1511" y="192" fill="#1E293B" font-size="11" font-weight="500">RecursiveCharacterTextSplitter</text>
+  <text x="1511" y="208" fill="#1E293B" font-size="11" font-weight="500">  chunk_size=1000, overlap=200</text>
+  <text x="1511" y="224" fill="#1E293B" font-size="11" font-weight="500">Runs AFTER page PII redaction</text>
+  <text x="1511" y="240" fill="#6D28D9" font-size="11" font-weight="700">Prevents SSN/email split across</text>
+  <text x="1511" y="256" fill="#1E293B" font-size="11" font-weight="500">  chunk boundaries escaping DLP</text>
+  <text x="1511" y="272" fill="#1E293B" font-size="11" font-weight="500">Zero raw PII enters Chroma</text>
+  <rect x="44" y="416" width="330" height="224" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="44" y="416" width="330" height="28" rx="10" fill="#CCFBF1"/>
+  <rect x="44" y="434" width="330" height="10" fill="#CCFBF1"/>
+  <line x1="44" y1="444" x2="374" y2="444" stroke="#0F766E" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="63" cy="430" r="10" fill="#0D9488"/>
+  <text x="63" y="434" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">6</text>
+  <text x="79" y="435" fill="#134E4A" font-size="12" font-weight="700">GCS Write Lock</text>
+  <rect x="330" y="421" width="36" height="18" rx="9" fill="#0D9488"/>
+  <text x="348.0" y="433.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">LOCK</text>
+  <text x="56" y="460" fill="#1E293B" font-size="11" font-weight="500">Acquire user_write_lock(uid)</text>
+  <text x="56" y="476" fill="#1E293B" font-size="11" font-weight="500">GCS users/{uid}/locks/chroma.lock</text>
+  <text x="56" y="492" fill="#1E293B" font-size="11" font-weight="500">Atomic if_generation_match=0</text>
+  <text x="56" y="508" fill="#1E293B" font-size="11" font-weight="500">TTL=300s (crash recovery) / 60s wait</text>
+  <text x="56" y="524" fill="#1E293B" font-size="11" font-weight="500">Re-verify collection quota inside</text>
+  <text x="56" y="540" fill="#1E293B" font-size="11" font-weight="500">  lock (prevents race bypass)</text>
+  <text x="56" y="556" fill="#1E293B" font-size="11" font-weight="500">Lock acquired AFTER DLP network</text>
+  <text x="56" y="572" fill="#1E293B" font-size="11" font-weight="500">  calls (never stalls 300s lease)</text>
+  <rect x="404" y="416" width="330" height="224" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="404" y="416" width="330" height="28" rx="10" fill="#EDE9FE"/>
+  <rect x="404" y="434" width="330" height="10" fill="#EDE9FE"/>
+  <line x1="404" y1="444" x2="734" y2="444" stroke="#6D28D9" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="423" cy="430" r="10" fill="#7C3AED"/>
+  <text x="423" y="434" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">7</text>
+  <text x="439" y="435" fill="#3B0764" font-size="12" font-weight="700">Vertex AI Embeddings</text>
+  <rect x="684" y="421" width="42" height="18" rx="9" fill="#7C3AED"/>
+  <text x="705.0" y="433.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">EMBED</text>
+  <text x="416" y="460" fill="#1E293B" font-size="11" font-weight="500">GoogleGenerativeAIEmbeddings</text>
+  <text x="416" y="476" fill="#1E293B" font-size="11" font-weight="500">Regional var.region endpoint</text>
+  <text x="416" y="492" fill="#1E293B" font-size="11" font-weight="500">Approved allowlist:</text>
+  <text x="416" y="508" fill="#1E293B" font-size="11" font-weight="500">  gemini-embedding-001</text>
+  <text x="416" y="524" fill="#1E293B" font-size="11" font-weight="500">  text-embedding-004 / 005</text>
+  <text x="416" y="540" fill="#1E293B" font-size="11" font-weight="500">Indexed in batches of 100 chunks</text>
+  <text x="416" y="556" fill="#1E293B" font-size="11" font-weight="500">Only redacted vectors/text sent</text>
+  <rect x="764" y="416" width="330" height="224" rx="10" fill="#FFFFFF" stroke="#15803D" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="764" y="416" width="330" height="28" rx="10" fill="#DCFCE7"/>
+  <rect x="764" y="434" width="330" height="10" fill="#DCFCE7"/>
+  <line x1="764" y1="444" x2="1094" y2="444" stroke="#15803D" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="783" cy="430" r="10" fill="#16A34A"/>
+  <text x="783" y="434" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">8</text>
+  <text x="799" y="435" fill="#14532D" font-size="12" font-weight="700">ChromaDB &amp; WAL</text>
+  <rect x="1039" y="421" width="47" height="18" rx="9" fill="#16A34A"/>
+  <text x="1062.5" y="433.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">CHROMA</text>
+  <text x="776" y="460" fill="#1E293B" font-size="11" font-weight="500">Write SQLite + HNSW segments</text>
+  <text x="776" y="476" fill="#1E293B" font-size="11" font-weight="500">  to /tmp/chroma_db/{uid}</text>
+  <text x="776" y="492" fill="#1E293B" font-size="11" font-weight="500">Pin active user ref (LRU eviction</text>
+  <text x="776" y="508" fill="#1E293B" font-size="11" font-weight="500">  protected during write)</text>
+  <text x="776" y="524" fill="#1E293B" font-size="11" font-weight="500">Record embedding_model metadata</text>
+  <text x="776" y="540" fill="#1E293B" font-size="11" font-weight="500">checkpoint_sqlite_wal() before</text>
+  <text x="776" y="556" fill="#1E293B" font-size="11" font-weight="500">  GCS delta push</text>
+  <rect x="1124" y="416" width="345" height="224" rx="10" fill="#FFFFFF" stroke="#15803D" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="1124" y="416" width="345" height="28" rx="10" fill="#DCFCE7"/>
+  <rect x="1124" y="434" width="345" height="10" fill="#DCFCE7"/>
+  <line x1="1124" y1="444" x2="1469" y2="444" stroke="#15803D" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="1143" cy="430" r="10" fill="#16A34A"/>
+  <text x="1143" y="434" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">9</text>
+  <text x="1159" y="435" fill="#14532D" font-size="12" font-weight="700">MD5 Sync &amp; version.json</text>
+  <rect x="1425" y="421" width="36" height="18" rx="9" fill="#16A34A"/>
+  <text x="1443.0" y="433.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">SYNC</text>
+  <text x="1136" y="460" fill="#1E293B" font-size="11" font-weight="500">Compare local MD5 vs GCS md5_hash</text>
+  <text x="1136" y="476" fill="#1E293B" font-size="11" font-weight="500">Skip unchanged HNSW segments</text>
+  <text x="1136" y="492" fill="#1E293B" font-size="11" font-weight="500">Delete obsolete collection blobs</text>
+  <text x="1136" y="508" fill="#1E293B" font-size="11" font-weight="500">Write version.json LAST (atomic</text>
+  <text x="1136" y="524" fill="#1E293B" font-size="11" font-weight="500">  reader cutover invariant)</text>
+  <text x="1136" y="540" fill="#1E293B" font-size="11" font-weight="500">Release user_write_lock(uid)</text>
+  <text x="1136" y="556" fill="#1E293B" font-size="11" font-weight="500">Emit audit + telemetry + Trace</text>
+  <rect x="1499" y="416" width="316" height="224" rx="10" fill="#FFFFFF" stroke="#15803D" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="1499" y="416" width="316" height="28" rx="10" fill="#DCFCE7"/>
+  <rect x="1499" y="434" width="316" height="10" fill="#DCFCE7"/>
+  <line x1="1499" y1="444" x2="1815" y2="444" stroke="#15803D" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="1518" cy="430" r="10" fill="#16A34A"/>
+  <text x="1518" y="434" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">10</text>
+  <text x="1534" y="435" fill="#14532D" font-size="12" font-weight="700">Regional GCS + CMEK</text>
+  <rect x="1771" y="421" width="36" height="18" rx="9" fill="#16A34A"/>
+  <text x="1789.0" y="433.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">CMEK</text>
+  <text x="1511" y="460" fill="#1E293B" font-size="11" font-weight="500">Bucket: chroma_persistence</text>
+  <text x="1511" y="476" fill="#1E293B" font-size="11" font-weight="500">default_kms_key_name = regional</text>
+  <text x="1511" y="492" fill="#1E293B" font-size="11" font-weight="500">  KMS key (90-day auto-rotation)</text>
+  <text x="1511" y="508" fill="#1E293B" font-size="11" font-weight="500">Object versioning enabled</text>
+  <text x="1511" y="524" fill="#15803D" font-size="11" font-weight="700">ARCHIVE_UPLOADS_TO_GCS=false</text>
+  <text x="1511" y="540" fill="#1E293B" font-size="11" font-weight="500">  default (no raw PDF stored)</text>
+  <text x="1511" y="556" fill="#1E293B" font-size="11" font-weight="500">GCS SA: cryptoKeyEncrypterDecrypter</text>
+  <rect x="44" y="730" width="315" height="180" rx="10" fill="#FFFFFF" stroke="#4338CA" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="44" y="730" width="315" height="28" rx="10" fill="#E0E7FF"/>
+  <rect x="44" y="748" width="315" height="10" fill="#E0E7FF"/>
+  <line x1="44" y1="758" x2="359" y2="758" stroke="#4338CA" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="63" cy="744" r="10" fill="#4F46E5"/>
+  <text x="63" y="748" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">1</text>
+  <text x="79" y="749" fill="#1E1B4B" font-size="12" font-weight="700">Erasure Request</text>
+  <rect x="304" y="735" width="47" height="18" rx="9" fill="#4F46E5"/>
+  <text x="327.5" y="747.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">ART.17</text>
+  <text x="56" y="774" fill="#1E293B" font-size="11" font-weight="500">DELETE /compliance/my-data</text>
+  <text x="56" y="790" fill="#1E293B" font-size="11" font-weight="500">HTTPBearer RS256 JWT +</text>
+  <text x="56" y="806" fill="#1E293B" font-size="11" font-weight="500">  check_revoked=True</text>
+  <text x="56" y="822" fill="#1E293B" font-size="11" font-weight="500">require_roles(&quot;user&quot;, &quot;admin&quot;)</text>
+  <text x="56" y="838" fill="#1E293B" font-size="11" font-weight="500">Validates path-safe uid</text>
+  <rect x="394" y="730" width="340" height="180" rx="10" fill="#FFFFFF" stroke="#15803D" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="394" y="730" width="340" height="28" rx="10" fill="#DCFCE7"/>
+  <rect x="394" y="748" width="340" height="10" fill="#DCFCE7"/>
+  <line x1="394" y1="758" x2="734" y2="758" stroke="#15803D" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="413" cy="744" r="10" fill="#16A34A"/>
+  <text x="413" y="748" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">2</text>
+  <text x="429" y="749" fill="#14532D" font-size="12" font-weight="700">Wipe GCS &amp; Cache FIRST</text>
+  <rect x="684" y="735" width="42" height="18" rx="9" fill="#16A34A"/>
+  <text x="705.0" y="747.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">FIRST</text>
+  <text x="406" y="774" fill="#1E293B" font-size="11" font-weight="500">Acquire user_write_lock(uid)</text>
+  <text x="406" y="790" fill="#1E293B" font-size="11" font-weight="500">Delete ALL GCS live &amp; noncurrent</text>
+  <text x="406" y="806" fill="#1E293B" font-size="11" font-weight="500">  object versions (versions=True)</text>
+  <text x="406" y="822" fill="#1E293B" font-size="11" font-weight="500">Wipe /tmp/chroma_db/{uid} &amp;</text>
+  <text x="406" y="838" fill="#1E293B" font-size="11" font-weight="500">  /tmp/uploads/{uid} + locks/*</text>
+  <rect x="769" y="730" width="315" height="180" rx="10" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="769" y="730" width="315" height="28" rx="10" fill="#DBEAFE"/>
+  <rect x="769" y="748" width="315" height="10" fill="#DBEAFE"/>
+  <line x1="769" y1="758" x2="1084" y2="758" stroke="#1D4ED8" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="788" cy="744" r="10" fill="#2563EB"/>
+  <text x="788" y="748" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">3</text>
+  <text x="804" y="749" fill="#1E3A8A" font-size="12" font-weight="700">Wipe Memory Checkpoints</text>
+  <rect x="1046" y="735" width="30" height="18" rx="9" fill="#2563EB"/>
+  <text x="1061.0" y="747.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">RAM</text>
+  <text x="781" y="774" fill="#1E293B" font-size="11" font-weight="500">clear_user_memory(uid)</text>
+  <text x="781" y="790" fill="#1E293B" font-size="11" font-weight="500">Deletes all {uid}:* checkpoints</text>
+  <text x="781" y="806" fill="#1E293B" font-size="11" font-weight="500">  from MEMORY_SAVER</text>
+  <text x="781" y="822" fill="#1E293B" font-size="11" font-weight="500">Ensures zero residual</text>
+  <text x="781" y="838" fill="#1E293B" font-size="11" font-weight="500">  conversational PII in RAM</text>
+  <rect x="1119" y="730" width="340" height="180" rx="10" fill="#FFFFFF" stroke="#B91C1C" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="1119" y="730" width="340" height="28" rx="10" fill="#FEE2E2"/>
+  <rect x="1119" y="748" width="340" height="10" fill="#FEE2E2"/>
+  <line x1="1119" y1="758" x2="1459" y2="758" stroke="#B91C1C" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="1138" cy="744" r="10" fill="#DC2626"/>
+  <text x="1138" y="748" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">4</text>
+  <text x="1154" y="749" fill="#7F1D1D" font-size="12" font-weight="700">Delete Identity LAST</text>
+  <rect x="1415" y="735" width="36" height="18" rx="9" fill="#DC2626"/>
+  <text x="1433.0" y="747.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">LAST</text>
+  <text x="1131" y="774" fill="#1E293B" font-size="11" font-weight="500">delete_identity_user(uid) -&gt;</text>
+  <text x="1131" y="790" fill="#1E293B" font-size="11" font-weight="500">  firebase_auth.delete_user(uid)</text>
+  <text x="1131" y="806" fill="#1E293B" font-size="11" font-weight="500">Uses custom role (.users.delete)</text>
+  <text x="1131" y="822" fill="#1E293B" font-size="11" font-weight="500">UserNotFoundError -&gt; &quot;not_found&quot;</text>
+  <text x="1131" y="838" fill="#1E293B" font-size="11" font-weight="500">  (100% idempotent on retry)</text>
+  <rect x="1494" y="730" width="321" height="180" rx="10" fill="#FFFFFF" stroke="#475569" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="1494" y="730" width="321" height="28" rx="10" fill="#F1F5F9"/>
+  <rect x="1494" y="748" width="321" height="10" fill="#F1F5F9"/>
+  <line x1="1494" y1="758" x2="1815" y2="758" stroke="#475569" stroke-width="1" stroke-opacity="0.4"/>
+  <circle cx="1513" cy="744" r="10" fill="#334155"/>
+  <text x="1513" y="748" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">5</text>
+  <text x="1529" y="749" fill="#0F172A" font-size="12" font-weight="700">Audit &amp; Auto Sign-Out</text>
+  <rect x="1760" y="735" width="47" height="18" rx="9" fill="#334155"/>
+  <text x="1783.5" y="747.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">LOGOUT</text>
+  <text x="1506" y="774" fill="#1E293B" font-size="11" font-weight="500">Emit dsar.erase_user_data</text>
+  <text x="1506" y="790" fill="#1E293B" font-size="11" font-weight="500">  (deleted_identity_account=true)</text>
+  <text x="1506" y="806" fill="#1E293B" font-size="11" font-weight="500">Frontend handleEraseMyData()</text>
+  <text x="1506" y="822" fill="#1E293B" font-size="11" font-weight="500">  calls logoutUser() + clears</text>
+  <text x="1506" y="838" fill="#1E293B" font-size="11" font-weight="500">  user state immediately</text>
+  <rect x="394" y="962" width="1065" height="98" rx="10" fill="#FFFFFF" stroke="#B91C1C" stroke-width="2" stroke-dasharray="6 4" filter="url(#card-shadow)"/>
+  <rect x="394" y="962" width="1065" height="28" rx="10" fill="#FEE2E2"/>
+  <rect x="394" y="980" width="1065" height="10" fill="#FEE2E2"/>
+  <line x1="394" y1="990" x2="1459" y2="990" stroke="#B91C1C" stroke-width="1" stroke-opacity="0.4"/>
+  <text x="406" y="981" fill="#7F1D1D" font-size="12" font-weight="700">Partial-Failure Safe Retry Invariant (Why Storage Precedes Identity)</text>
+  <rect x="1381" y="967" width="70" height="18" rx="9" fill="#DC2626"/>
+  <text x="1416.0" y="979.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">SAFE RETRY</text>
+  <text x="406" y="1006" fill="#B91C1C" font-size="11" font-weight="700">If GCS wipe fails (e.g., HTTP 409 LockTimeoutError): Identity Platform user remains intact -&gt; user stays authenticated &amp; can retry.</text>
+  <text x="406" y="1022" fill="#B91C1C" font-size="11" font-weight="700">If GCS/local/memory wipe succeeds but delete_user(uid) fails: emit audit status=&quot;partial_failure&quot;, return HTTP 500 -&gt; idempotent</text>
+  <text x="406" y="1038" fill="#1E293B" font-size="11" font-weight="500">retry safely re-runs empty storage wipe and completes Identity deletion.</text>
+  <polyline points="374,245 404,245" fill="none" stroke="#4338CA" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-4338ca)"/>
+  <polyline points="734,245 764,245" fill="none" stroke="#B45309" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-b45309)"/>
+  <polyline points="1094,245 1124,245" fill="none" stroke="#1D4ED8" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-1d4ed8)"/>
+  <polyline points="1469,245 1499,245" fill="none" stroke="#6D28D9" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-6d28d9)"/>
+  <polyline points="1657,343 1657,380 209,380 209,416" fill="none" stroke="#6D28D9" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-6d28d9)"/>
+  <rect x="793" y="370" width="274" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#6D28D9" stroke-width="1.2"/>
+  <text x="930" y="383.5" text-anchor="middle" fill="#6D28D9" font-size="10" font-weight="700">Redacted Chunks -&gt; Acquire Distributed Lock</text>
+  <polyline points="374,528 404,528" fill="none" stroke="#0F766E" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-0f766e)"/>
+  <polyline points="734,528 764,528" fill="none" stroke="#6D28D9" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-6d28d9)"/>
+  <polyline points="1094,528 1124,528" fill="none" stroke="#15803D" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-15803d)"/>
+  <polyline points="1469,528 1499,528" fill="none" stroke="#15803D" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-15803d)"/>
+  <polyline points="359,820 394,820" fill="none" stroke="#4338CA" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-4338ca)"/>
+  <polyline points="734,820 769,820" fill="none" stroke="#15803D" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-15803d)"/>
+  <polyline points="1084,820 1119,820" fill="none" stroke="#1D4ED8" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-1d4ed8)"/>
+  <polyline points="1459,820 1494,820" fill="none" stroke="#B91C1C" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-b91c1c)"/>
+  <polyline points="1289,910 1289,962" fill="none" stroke="#B91C1C" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4" marker-end="url(#arrow-b91c1c)"/>
+  <rect x="1229" y="926" width="120" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#B91C1C" stroke-width="1.2"/>
+  <text x="1289" y="939.5" text-anchor="middle" fill="#B91C1C" font-size="10" font-weight="700">500 partial_failure</text>
+  <polyline points="564,962 564,910" fill="none" stroke="#B91C1C" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4" marker-end="url(#arrow-b91c1c)"/>
+  <rect x="507" y="926" width="114" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#B91C1C" stroke-width="1.2"/>
+  <text x="564" y="939.5" text-anchor="middle" fill="#B91C1C" font-size="10" font-weight="700">Idempotent Retry</text>
+  <rect x="24" y="1100" width="1812" height="76" rx="10" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect x="36" y="1108" width="92" height="20" rx="5" fill="#1E293B"/>
+  <text x="82" y="1122" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="700">LEGEND</text>
+  <rect x="142" y="1112" width="18" height="14" rx="4" fill="#E0E7FF" stroke="#4338CA" stroke-width="1.8"/>
+  <text x="166" y="1123" fill="#0F172A" font-size="10.5" font-weight="600">Auth / Identity Gate</text>
+  <rect x="479" y="1112" width="18" height="14" rx="4" fill="#FEF3C7" stroke="#B45309" stroke-width="1.8"/>
+  <text x="503" y="1123" fill="#0F172A" font-size="10.5" font-weight="600">Quota / Rate Guardrails</text>
+  <rect x="816" y="1112" width="18" height="14" rx="4" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.8"/>
+  <text x="840" y="1123" fill="#0F172A" font-size="10.5" font-weight="600">App / Memory Processing</text>
+  <rect x="1153" y="1112" width="18" height="14" rx="4" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1.8"/>
+  <text x="1177" y="1123" fill="#0F172A" font-size="10.5" font-weight="600">Pre-Embed SDP / Vertex AI</text>
+  <rect x="1490" y="1112" width="18" height="14" rx="4" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.8"/>
+  <text x="1514" y="1123" fill="#0F172A" font-size="10.5" font-weight="600">Lock / Network Isolation</text>
+  <rect x="142" y="1138" width="18" height="14" rx="4" fill="#DCFCE7" stroke="#15803D" stroke-width="1.8"/>
+  <text x="166" y="1149" fill="#0F172A" font-size="10.5" font-weight="600">GCS CMEK / Wipe Step</text>
+  <rect x="479" y="1138" width="18" height="14" rx="4" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.8"/>
+  <text x="503" y="1149" fill="#0F172A" font-size="10.5" font-weight="600">Identity Erasure / Failure</text>
+  <line x1="816" y1="1145" x2="838" y2="1145" stroke="#B91C1C" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arrow-b91c1c)"/>
+  <text x="844" y="1149" fill="#0F172A" font-size="10.5" font-weight="600">Retry / Failure Path</text>
+</svg>

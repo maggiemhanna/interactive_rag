@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="1380" viewBox="0 0 1720 1380" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+  <title>Zero-Trust Auth &amp; Hardened Agentic RAG Request Sequence</title>
+  <desc>Browser -&gt; Identity Platform -&gt; HTTPS LB + WAF -&gt; agent-api Middleware &amp; Auth -&gt; LangGraph Guards/RRF/Spotlighting -&gt; Regional GCP Services</desc>
+  <defs>
+    <filter id="card-shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.07"/>
+    </filter>
+    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <marker id="arrow-0f172a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0F172A"/>
+    </marker>
+    <marker id="arrow-0f766e" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0F766E"/>
+    </marker>
+    <marker id="arrow-15803d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#15803D"/>
+    </marker>
+    <marker id="arrow-1d4ed8" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1D4ED8"/>
+    </marker>
+    <marker id="arrow-4338ca" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4338CA"/>
+    </marker>
+    <marker id="arrow-6d28d9" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#6D28D9"/>
+    </marker>
+    <marker id="arrow-b45309" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#B45309"/>
+    </marker>
+    <marker id="arrow-b91c1c" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#B91C1C"/>
+    </marker>
+    <marker id="arrow-be185d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#BE185D"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1720" height="1380" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <rect x="24" y="16" width="1672" height="58" rx="10" fill="url(#header-grad)"/>
+  <text x="44" y="42" fill="#FFFFFF" font-size="18" font-weight="700">Zero-Trust Auth &amp; Hardened Agentic RAG Request Sequence</text>
+  <text x="44" y="62" fill="#CBD5E1" font-size="12" font-weight="400">Browser -&gt; Identity Platform -&gt; HTTPS LB + WAF -&gt; agent-api Middleware &amp; Auth -&gt; LangGraph Guards/RRF/Spotlighting -&gt; Regional GCP Services</text>
+  <rect x="1464" y="30" width="214" height="28" rx="14" fill="#1D4ED8" stroke="#60A5FA" stroke-width="1"/>
+  <text x="1571" y="48" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">REQUEST SEQUENCE</text>
+  <rect x="28" y="160" width="1664" height="228" rx="10" fill="#FEF3C7" fill-opacity="0.32" stroke="#B45309" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <rect x="28" y="398" width="1664" height="252" rx="10" fill="#E0E7FF" fill-opacity="0.32" stroke="#4338CA" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <rect x="28" y="660" width="1664" height="384" rx="10" fill="#EDE9FE" fill-opacity="0.32" stroke="#6D28D9" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <rect x="28" y="1054" width="1664" height="162" rx="10" fill="#FCE7F3" fill-opacity="0.32" stroke="#BE185D" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <line x1="135" y1="148" x2="135" y2="1226" stroke="#475569" stroke-width="2" stroke-dasharray="6 5"/>
+  <rect x="47" y="94" width="176" height="54" rx="10" fill="#F1F5F9" stroke="#475569" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="47" y="94" width="176" height="8" rx="4" fill="#334155"/>
+  <text x="135" y="122" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Browser Client</text>
+  <text x="135" y="139" text-anchor="middle" fill="#475569" font-size="10" font-weight="600">React SPA + AuthGate</text>
+  <rect x="47" y="1226" width="176" height="32" rx="8" fill="#F1F5F9" stroke="#475569" stroke-width="1.5"/>
+  <text x="135" y="1246" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700">Browser Client</text>
+  <line x1="375" y1="148" x2="375" y2="1226" stroke="#4338CA" stroke-width="2" stroke-dasharray="6 5"/>
+  <rect x="287" y="94" width="176" height="54" rx="10" fill="#E0E7FF" stroke="#4338CA" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="287" y="94" width="176" height="8" rx="4" fill="#4F46E5"/>
+  <text x="375" y="122" text-anchor="middle" fill="#1E1B4B" font-size="12" font-weight="700">Identity Platform</text>
+  <text x="375" y="139" text-anchor="middle" fill="#4338CA" font-size="10" font-weight="600">Google OIDC / lookup</text>
+  <rect x="287" y="1226" width="176" height="32" rx="8" fill="#E0E7FF" stroke="#4338CA" stroke-width="1.5"/>
+  <text x="375" y="1246" text-anchor="middle" fill="#1E1B4B" font-size="11" font-weight="700">Identity Platform</text>
+  <line x1="615" y1="148" x2="615" y2="1226" stroke="#B45309" stroke-width="2" stroke-dasharray="6 5"/>
+  <rect x="527" y="94" width="176" height="54" rx="10" fill="#FEF3C7" stroke="#B45309" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="527" y="94" width="176" height="8" rx="4" fill="#D97706"/>
+  <text x="615" y="122" text-anchor="middle" fill="#451A03" font-size="12" font-weight="700">HTTPS LB + WAF</text>
+  <text x="615" y="139" text-anchor="middle" fill="#B45309" font-size="10" font-weight="600">Cloud Armor OWASP v33</text>
+  <rect x="527" y="1226" width="176" height="32" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.5"/>
+  <text x="615" y="1246" text-anchor="middle" fill="#451A03" font-size="11" font-weight="700">HTTPS LB + WAF</text>
+  <line x1="855" y1="148" x2="855" y2="1226" stroke="#1D4ED8" stroke-width="2" stroke-dasharray="6 5"/>
+  <rect x="767" y="94" width="176" height="54" rx="10" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="767" y="94" width="176" height="8" rx="4" fill="#2563EB"/>
+  <text x="855" y="122" text-anchor="middle" fill="#1E3A8A" font-size="12" font-weight="700">agent-api Core</text>
+  <text x="855" y="139" text-anchor="middle" fill="#1D4ED8" font-size="10" font-weight="600">Middleware / Auth / Locks</text>
+  <rect x="767" y="1226" width="176" height="32" rx="8" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="855" y="1246" text-anchor="middle" fill="#1E3A8A" font-size="11" font-weight="700">agent-api Core</text>
+  <line x1="1105" y1="148" x2="1105" y2="1226" stroke="#1D4ED8" stroke-width="2" stroke-dasharray="6 5"/>
+  <rect x="1017" y="94" width="176" height="54" rx="10" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="1017" y="94" width="176" height="8" rx="4" fill="#2563EB"/>
+  <text x="1105" y="122" text-anchor="middle" fill="#1E3A8A" font-size="12" font-weight="700">LangGraph Agent</text>
+  <text x="1105" y="139" text-anchor="middle" fill="#1D4ED8" font-size="10" font-weight="600">Guards / Tools / RRF</text>
+  <rect x="1017" y="1226" width="176" height="32" rx="8" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="1105" y="1246" text-anchor="middle" fill="#1E3A8A" font-size="11" font-weight="700">LangGraph Agent</text>
+  <line x1="1345" y1="148" x2="1345" y2="1226" stroke="#6D28D9" stroke-width="2" stroke-dasharray="6 5"/>
+  <rect x="1257" y="94" width="176" height="54" rx="10" fill="#EDE9FE" stroke="#6D28D9" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="1257" y="94" width="176" height="8" rx="4" fill="#7C3AED"/>
+  <text x="1345" y="122" text-anchor="middle" fill="#3B0764" font-size="12" font-weight="700">Model Armor + Vertex</text>
+  <text x="1345" y="139" text-anchor="middle" fill="#6D28D9" font-size="10" font-weight="600">PSC + Regional Gemini</text>
+  <rect x="1257" y="1226" width="176" height="32" rx="8" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1.5"/>
+  <text x="1345" y="1246" text-anchor="middle" fill="#3B0764" font-size="11" font-weight="700">Model Armor + Vertex</text>
+  <line x1="1585" y1="148" x2="1585" y2="1226" stroke="#15803D" stroke-width="2" stroke-dasharray="6 5"/>
+  <rect x="1497" y="94" width="176" height="54" rx="10" fill="#DCFCE7" stroke="#15803D" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="1497" y="94" width="176" height="8" rx="4" fill="#16A34A"/>
+  <text x="1585" y="122" text-anchor="middle" fill="#14532D" font-size="12" font-weight="700">GCS + Telemetry/Trace</text>
+  <text x="1585" y="139" text-anchor="middle" fill="#15803D" font-size="10" font-weight="600">CMEK / Queues / Spans</text>
+  <rect x="1497" y="1226" width="176" height="32" rx="8" fill="#DCFCE7" stroke="#15803D" stroke-width="1.5"/>
+  <text x="1585" y="1246" text-anchor="middle" fill="#14532D" font-size="11" font-weight="700">GCS + Telemetry/Trace</text>
+  <rect x="40" y="168" width="260" height="22" rx="6" fill="#D97706"/>
+  <text x="50" y="183" fill="#FFFFFF" font-size="11" font-weight="700">PHASE 1: GOOGLE OIDC LOGIN &amp; EDGE WAF</text>
+  <rect x="40" y="406" width="331" height="22" rx="6" fill="#4F46E5"/>
+  <text x="50" y="421" fill="#FFFFFF" font-size="11" font-weight="700">PHASE 2: ZERO-TRUST JWT + RBAC + TENANT GCS SYNC</text>
+  <rect x="40" y="668" width="487" height="22" rx="6" fill="#7C3AED"/>
+  <text x="50" y="683" fill="#FFFFFF" font-size="11" font-weight="700">PHASE 3: LANGGRAPH AGENTIC RAG LOOP (INPUT -&gt; MODEL &lt;-&gt; TOOLS -&gt; OUTPUT)</text>
+  <rect x="40" y="1062" width="415" height="22" rx="6" fill="#DB2777"/>
+  <text x="50" y="1077" fill="#FFFFFF" font-size="11" font-weight="700">PHASE 4: EU AI ACT PROVENANCE, RESPONSE &amp; ASYNC OBSERVABILITY</text>
+  <line x1="135" y1="220" x2="371" y2="220" stroke="#4338CA" stroke-width="2.2" marker-end="url(#arrow-4338ca)"/>
+  <rect x="174" y="198" width="163" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="185" cy="207.5" r="9" fill="#4338CA"/>
+  <text x="185" y="211" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">1</text>
+  <text x="199" y="211.5" fill="#4338CA" font-size="11" font-weight="700">Google OIDC Sign-In</text>
+  <rect x="139" y="224" width="232" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="255" y="235" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">enable_email_password_auth=false default</text>
+  <line x1="375" y1="268" x2="139" y2="268" stroke="#4338CA" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrow-4338ca)"/>
+  <rect x="141" y="246" width="228" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="152" cy="255.5" r="9" fill="#4338CA"/>
+  <text x="152" y="259" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">2</text>
+  <text x="166" y="259.5" fill="#4338CA" font-size="11" font-weight="700">RS256 Firebase ID Token (JWT)</text>
+  <rect x="153" y="272" width="205" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="255" y="283" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">email_verified + custom role claims</text>
+  <line x1="135" y1="316" x2="611" y2="316" stroke="#B45309" stroke-width="2.2" marker-end="url(#arrow-b45309)"/>
+  <rect x="226" y="294" width="299" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="237" cy="303.5" r="9" fill="#B45309"/>
+  <text x="237" y="307" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">3</text>
+  <text x="251" y="307.5" fill="#B45309" font-size="11" font-weight="700">POST /api/agent/agent (or /agent/stream)</text>
+  <rect x="235" y="320" width="280" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="375" y="331" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">Authorization: Bearer &lt;JWT&gt; over Managed TLS :443</text>
+  <line x1="615" y1="364" x2="851" y2="364" stroke="#B45309" stroke-width="2.2" marker-end="url(#arrow-b45309)"/>
+  <rect x="602" y="342" width="267" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="613" cy="351.5" r="9" fill="#B45309"/>
+  <text x="613" y="355" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">4</text>
+  <text x="627" y="355.5" fill="#B45309" font-size="11" font-weight="700">WAF Pass + Prefix Rewrite -&gt; /agent</text>
+  <rect x="552" y="368" width="367" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="735" y="379" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">OWASP CRS v33 (sens=1) + IP throttle (deny 429) -&gt; Serverless NEG</text>
+  <polyline points="855,446 903,446 903,470 859,470" fill="none" stroke="#1D4ED8" stroke-width="2" marker-end="url(#arrow-1d4ed8)"/>
+  <circle cx="841" cy="456" r="10" fill="#1D4ED8"/>
+  <text x="841" y="460" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">5</text>
+  <rect x="913" y="442" width="239" height="34" rx="6" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
+  <text x="922" y="457" fill="#1D4ED8" font-size="11" font-weight="700">RequestCorrelationMiddleware</text>
+  <text x="922" y="471" fill="#334155" font-size="10" font-weight="500">Init request_id, trace_id, RequestContext</text>
+  <line x1="855" y1="506" x2="379" y2="506" stroke="#4338CA" stroke-width="2.2" marker-end="url(#arrow-4338ca)"/>
+  <rect x="440" y="484" width="351" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="451" cy="493.5" r="9" fill="#4338CA"/>
+  <text x="451" y="497" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">6</text>
+  <text x="465" y="497.5" fill="#4338CA" font-size="11" font-weight="700">HTTPBearer + verify_id_token(check_revoked=True)</text>
+  <rect x="421" y="510" width="388" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="615" y="521" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">accounts:lookup via VPC | UserDisabledError-&gt;403 | FirebaseError-&gt;503</text>
+  <polyline points="855,554 903,554 903,578 859,578" fill="none" stroke="#4338CA" stroke-width="2" marker-end="url(#arrow-4338ca)"/>
+  <circle cx="841" cy="564" r="10" fill="#4338CA"/>
+  <text x="841" y="568" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">7</text>
+  <rect x="913" y="550" width="336" height="34" rx="6" fill="#FFFFFF" stroke="#4338CA" stroke-width="1.2"/>
+  <text x="922" y="565" fill="#4338CA" font-size="11" font-weight="700">Enforce email_verified, Domain, RBAC &amp; Rate Limit</text>
+  <text x="922" y="579" fill="#334155" font-size="10" font-weight="500">require_roles(viewer|user|admin) -&gt; 403 | rate limit -&gt; 429</text>
+  <line x1="855" y1="614" x2="1581" y2="614" stroke="#15803D" stroke-width="2.2" marker-end="url(#arrow-15803d)"/>
+  <rect x="1048" y="592" width="345" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="1059" cy="601.5" r="9" fill="#15803D"/>
+  <text x="1059" y="605" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">8</text>
+  <text x="1073" y="605.5" fill="#15803D" font-size="11" font-weight="700">user_read_lock(uid) + GCS version.json MD5 Sync</text>
+  <rect x="1042" y="618" width="356" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="1220" y="629" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">Pull changed ChromaDB snapshot into /tmp/chroma_db/{uid} (CMEK)</text>
+  <line x1="855" y1="716" x2="1101" y2="716" stroke="#1D4ED8" stroke-width="2.2" marker-end="url(#arrow-1d4ed8)"/>
+  <rect x="879" y="694" width="202" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="890" cy="703.5" r="9" fill="#1D4ED8"/>
+  <text x="890" y="707" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">9</text>
+  <text x="904" y="707.5" fill="#1D4ED8" font-size="11" font-weight="700">Invoke Compiled LangGraph</text>
+  <rect x="854" y="720" width="253" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="980" y="731" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">checkpointer=MEMORY_SAVER, recursion_limit=6</text>
+  <line x1="1105" y1="764" x2="1341" y2="764" stroke="#6D28D9" stroke-width="2.2" marker-end="url(#arrow-6d28d9)"/>
+  <rect x="1098" y="742" width="254" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="1109" cy="751.5" r="9" fill="#6D28D9"/>
+  <text x="1109" y="755" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">10</text>
+  <text x="1123" y="755.5" fill="#6D28D9" font-size="11" font-weight="700">input_guard: screen_user_prompt()</text>
+  <rect x="1042" y="768" width="367" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="1225" y="779" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">Model Armor prompt filter via PSC | fail-closed 503 or block-&gt;END</text>
+  <line x1="1105" y1="812" x2="1341" y2="812" stroke="#6D28D9" stroke-width="2.2" marker-end="url(#arrow-6d28d9)"/>
+  <rect x="1066" y="790" width="319" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="1077" cy="799.5" r="9" fill="#6D28D9"/>
+  <text x="1077" y="803" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">11</text>
+  <text x="1091" y="803.5" fill="#6D28D9" font-size="11" font-weight="700">model_call: Gemini Regional + SYSTEM_PROMPT</text>
+  <rect x="1088" y="816" width="275" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="1225" y="827" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">Instruction hierarchy prompt; returns tool_calls</text>
+  <polyline points="1105,860 1153,860 1153,884 1109,884" fill="none" stroke="#0F766E" stroke-width="2" marker-end="url(#arrow-0f766e)"/>
+  <circle cx="1091" cy="870" r="10" fill="#0F766E"/>
+  <text x="1091" y="874" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700">12</text>
+  <rect x="1163" y="856" width="342" height="34" rx="6" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.2"/>
+  <text x="1172" y="871" fill="#0F766E" font-size="11" font-weight="700">tools: Hybrid Search (Chroma Dense + BM25 via RRF)</text>
+  <text x="1172" y="885" fill="#334155" font-size="10" font-weight="500">Normalized fused scores over /tmp/chroma_db/{uid}</text>
+  <line x1="1105" y1="920" x2="1341" y2="920" stroke="#B91C1C" stroke-width="2.2" marker-end="url(#arrow-b91c1c)"/>
+  <rect x="1030" y="898" width="390" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="1041" cy="907.5" r="9" fill="#B91C1C"/>
+  <text x="1041" y="911" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">13</text>
+  <text x="1055" y="911.5" fill="#B91C1C" font-size="11" font-weight="700">Parallel sanitize_user_prompt() SDP + Chunk Quarantine</text>
+  <rect x="1015" y="924" width="421" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="1225" y="935" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">Drop pi_and_jailbreak/malicious_uri/csam (security.chunk_blocked); mask PII</text>
+  <line x1="1105" y1="968" x2="1341" y2="968" stroke="#6D28D9" stroke-width="2.2" marker-end="url(#arrow-6d28d9)"/>
+  <rect x="1043" y="946" width="364" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="1054" cy="955.5" r="9" fill="#6D28D9"/>
+  <text x="1054" y="959" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">14</text>
+  <text x="1068" y="959.5" fill="#6D28D9" font-size="11" font-weight="700">model_call: XML Spotlighting -&gt; Grounded Synthesis</text>
+  <rect x="1034" y="972" width="383" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="1225" y="983" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">&lt;retrieved_chunk source=... page=...&gt; -&gt; inline [source, p.X] answer</text>
+  <line x1="1105" y1="1016" x2="1341" y2="1016" stroke="#6D28D9" stroke-width="2.2" marker-end="url(#arrow-6d28d9)"/>
+  <rect x="1085" y="994" width="280" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="1096" cy="1003.5" r="9" fill="#6D28D9"/>
+  <text x="1096" y="1007" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">15</text>
+  <text x="1110" y="1007.5" fill="#6D28D9" font-size="11" font-weight="700">output_guard: sanitize_model_output()</text>
+  <rect x="1058" y="1020" width="334" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="1225" y="1031" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">Model Armor + Cloud DLP [INFO_TYPE] redaction / safety gate</text>
+  <line x1="1105" y1="1098" x2="859" y2="1098" stroke="#1D4ED8" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrow-1d4ed8)"/>
+  <rect x="808" y="1076" width="345" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="819" cy="1085.5" r="9" fill="#1D4ED8"/>
+  <text x="819" y="1089" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">16</text>
+  <text x="833" y="1089.5" fill="#1D4ED8" font-size="11" font-weight="700">Answer + ComplianceMetadata (EU AI Act Art. 50)</text>
+  <rect x="767" y="1102" width="426" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="980" y="1113" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">ai_generated, grounded, citation_count, guardrail_actions (quarantined safe)</text>
+  <line x1="855" y1="1146" x2="139" y2="1146" stroke="#0F172A" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrow-0f172a)"/>
+  <rect x="313" y="1124" width="364" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="324" cy="1133.5" r="9" fill="#0F172A"/>
+  <text x="324" y="1137" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">17</text>
+  <text x="338" y="1137.5" fill="#0F172A" font-size="11" font-weight="700">JSON or SSE Stream (message | compliance | [DONE])</text>
+  <rect x="363" y="1150" width="264" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="495" y="1161" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">Via HTTPS LB + X-Request-Id correlation header</text>
+  <line x1="855" y1="1194" x2="1581" y2="1194" stroke="#BE185D" stroke-width="2.2" marker-end="url(#arrow-be185d)"/>
+  <rect x="1012" y="1172" width="416" height="19" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+  <circle cx="1023" cy="1181.5" r="9" fill="#BE185D"/>
+  <text x="1023" y="1185" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">18</text>
+  <text x="1037" y="1185.5" fill="#BE185D" font-size="11" font-weight="700">Release Lock + Async Audit/Telemetry + batch_write_spans()</text>
+  <rect x="1026" y="1198" width="388" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <text x="1220" y="1209" text-anchor="middle" fill="#334155" font-size="10" font-weight="500">Bounded queues (stdout fallback) + 1 Trace RPC in middleware finally:</text>
+  <rect x="28" y="1284" width="1664" height="76" rx="10" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect x="40" y="1292" width="92" height="20" rx="5" fill="#1E293B"/>
+  <text x="86" y="1306" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="700">LEGEND</text>
+  <line x1="146" y1="1303" x2="168" y2="1303" stroke="#4338CA" stroke-width="2.2" marker-end="url(#arrow-4338ca)"/>
+  <text x="174" y="1307" fill="#0F172A" font-size="10.5" font-weight="600">Identity / Auth Flow</text>
+  <line x1="454" y1="1303" x2="476" y2="1303" stroke="#B45309" stroke-width="2.2" marker-end="url(#arrow-b45309)"/>
+  <text x="482" y="1307" fill="#0F172A" font-size="10.5" font-weight="600">Edge WAF / HTTPS</text>
+  <line x1="762" y1="1303" x2="784" y2="1303" stroke="#1D4ED8" stroke-width="2.2" marker-end="url(#arrow-1d4ed8)"/>
+  <text x="790" y="1307" fill="#0F172A" font-size="10.5" font-weight="600">App / LangGraph Flow</text>
+  <line x1="1070" y1="1303" x2="1092" y2="1303" stroke="#6D28D9" stroke-width="2.2" marker-end="url(#arrow-6d28d9)"/>
+  <text x="1098" y="1307" fill="#0F172A" font-size="10.5" font-weight="600">Model Armor / Vertex AI</text>
+  <line x1="1378" y1="1303" x2="1400" y2="1303" stroke="#B91C1C" stroke-width="2.2" marker-end="url(#arrow-b91c1c)"/>
+  <text x="1406" y="1307" fill="#0F172A" font-size="10.5" font-weight="600">Quarantine / Security Block</text>
+  <line x1="146" y1="1329" x2="168" y2="1329" stroke="#15803D" stroke-width="2.2" marker-end="url(#arrow-15803d)"/>
+  <text x="174" y="1333" fill="#0F172A" font-size="10.5" font-weight="600">GCS Storage Sync</text>
+  <line x1="454" y1="1329" x2="476" y2="1329" stroke="#BE185D" stroke-width="2.2" marker-end="url(#arrow-be185d)"/>
+  <text x="482" y="1333" fill="#0F172A" font-size="10.5" font-weight="600">Async Observability / Trace</text>
+  <line x1="762" y1="1329" x2="784" y2="1329" stroke="#0F172A" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arrow-0f172a)"/>
+  <text x="790" y="1333" fill="#0F172A" font-size="10.5" font-weight="600">Response / Return Arrow</text>
+</svg>
