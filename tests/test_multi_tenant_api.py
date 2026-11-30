@@ -10,7 +10,7 @@ Verifies:
 import os
 import shutil
 import tempfile
-from typing import Dict
+from typing import Any, Dict
 import unittest
 from unittest.mock import patch
 
@@ -36,14 +36,40 @@ from tests.helpers import (
 
 logger = setup_logging(name="tests.multi_tenant_api")
 
-FAKE_TOKENS: Dict[str, Dict[str, str]] = {
-    "token-alice": {"uid": "user_alice", "email": "alice@example.com", "name": "Alice"},
-    "token-bob": {"uid": "user_bob", "email": "bob@example.com", "name": "Bob"},
+FAKE_TOKENS: Dict[str, Dict[str, Any]] = {
+    "token-alice": {
+        "uid": "user_alice",
+        "email": "alice@example.com",
+        "name": "Alice",
+        "email_verified": True,
+        "roles": ["user"],
+    },
+    "token-bob": {
+        "uid": "user_bob",
+        "email": "bob@example.com",
+        "name": "Bob",
+        "email_verified": True,
+        "roles": ["user"],
+    },
+    "token-viewer": {
+        "uid": "user_viewer",
+        "email": "viewer@example.com",
+        "name": "Viewer",
+        "email_verified": True,
+        "roles": ["viewer"],
+    },
+    "token-unverified": {
+        "uid": "user_unverified",
+        "email": "unverified@example.com",
+        "name": "Unverified",
+        "email_verified": False,
+        "roles": ["user"],
+    },
 }
 
 
-def fake_verify_bearer_token(token: str) -> Dict[str, str]:
-    """Deterministic JWT verification double mapping `token-alice` and `token-bob` to tenant claims."""
+def fake_verify_bearer_token(token: str) -> Dict[str, Any]:
+    """Deterministic JWT verification double mapping test tokens to tenant claims."""
     if token not in FAKE_TOKENS:
         raise HTTPException(status_code=401, detail="Invalid authentication token.")
     return FAKE_TOKENS[token]
@@ -141,8 +167,12 @@ class TestMultiTenantBackendAPIs(unittest.TestCase):
         ), patch.object(
             agent_graph_module, "ChatGoogleGenerativeAI", side_effect=GroundedCitingChatModel
         ):
-            # 1. Alice uploads a confidential PDF on Container 1 (ingest-api)
-            with patch.dict(os.environ, self._base_env(self.ingestion_tmp), clear=False):
+            # 1. Alice uploads a confidential PDF on Container 1 (ingest-api) with upload archiving enabled
+            with patch.dict(
+                os.environ,
+                self._base_env(self.ingestion_tmp, ARCHIVE_UPLOADS_TO_GCS="true"),
+                clear=False,
+            ):
                 alice_pdf = make_test_pdf("Alice confidential acquisition target is Project Helios.")
                 res_ingest = self.ingest_client.post(
                     "/ingest",
@@ -261,6 +291,53 @@ class TestMultiTenantBackendAPIs(unittest.TestCase):
                 self.assertIn("user_alice:shared-thread", checkpoint_threads)
                 self.assertIn("user_bob:shared-thread", checkpoint_threads)
                 self.assertNotIn("shared-thread", checkpoint_threads)
+
+    def test_04_strict_auth_unverified_email_and_viewer_rbac_across_services(self) -> None:
+        """Verifies unverified emails receive 403 and `viewer` roles are restricted to read-only endpoints."""
+        viewer_headers = {"Authorization": "Bearer token-viewer"}
+        unverified_headers = {"Authorization": "Bearer token-unverified"}
+
+        with patch("src.core.auth.verify_bearer_token", side_effect=fake_verify_bearer_token), patch.object(
+            gcs_sync_module, "_get_bucket", return_value=self.fake_bucket
+        ), patch.dict(os.environ, self._base_env(self.ingestion_tmp), clear=False):
+            r_unv_ing = self.ingest_client.post(
+                "/ingest",
+                headers=unverified_headers,
+                data={"collection_name": "unv_col"},
+                files=[("files", ("doc.pdf", make_test_pdf("Unverified"), "application/pdf"))],
+            )
+            self.assertEqual(r_unv_ing.status_code, 403)
+            self.assertEqual(
+                self.agent_client.get("/collections", headers=unverified_headers).status_code,
+                403,
+            )
+
+            # Viewer may read collections and DSAR inventory, but cannot ingest or delete
+            self.assertEqual(
+                self.agent_client.get("/collections", headers=viewer_headers).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.agent_client.get("/compliance/my-data", headers=viewer_headers).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.ingest_client.post(
+                    "/ingest",
+                    headers=viewer_headers,
+                    data={"collection_name": "viewer_col"},
+                    files=[("files", ("doc.pdf", make_test_pdf("Viewer"), "application/pdf"))],
+                ).status_code,
+                403,
+            )
+            self.assertEqual(
+                self.agent_client.delete("/collections/any_col", headers=viewer_headers).status_code,
+                403,
+            )
+            self.assertEqual(
+                self.agent_client.delete("/compliance/my-data", headers=viewer_headers).status_code,
+                403,
+            )
 
 
 if __name__ == "__main__":

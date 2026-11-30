@@ -108,6 +108,7 @@ class TestModularPackageSplitAndTwoServiceIsolation(unittest.TestCase):
         self.assertTrue(inspect.iscoroutinefunction(ingest_routes_module.ingest))
         routes_source = inspect.getsource(ingest_routes_module)
         self.assertNotIn("run_in_threadpool", routes_source)
+        self.assertIn("asyncio.to_thread", routes_source)
 
     def test_two_service_route_isolation_and_shared_agent_cache_and_rate_limiter(self) -> None:
         """Verifies `ingest-api` mounts only `/ingest` + `/health`, while `agent-api` mounts `/query`, `/collections`, `/compliance/my-data`, `/agent`, `/agent/stream` + `/health`."""
@@ -228,7 +229,14 @@ class TestStorageCacheBoundsAndIncrementalMD5Sync(unittest.TestCase):
             os.utime(u_old, (now - 120, now - 120))
             os.utime(u_new, (now, now))
 
-            with patch.dict(os.environ, {"LOCAL_CHROMA_ROOT": self.tmp_root}, clear=False):
+            with patch.dict(
+                os.environ,
+                {
+                    "LOCAL_CHROMA_ROOT": self.tmp_root,
+                    "GCS_BUCKET_NAME": self.fake_bucket.name,
+                },
+                clear=False,
+            ):
                 evict_tmp_cache(exclude_uid="tenant_new")
 
             self.assertFalse(os.path.exists(u_old))
@@ -343,7 +351,10 @@ class TestTerraformAndStaticScalingPolicies(unittest.TestCase):
         ):
             self.assertIn(f'variable "{var_name}"', vars_tf)
 
-        with open(os.path.join(infra_dir, "cloud_run.tf"), encoding="utf-8") as fh:
+        with open(
+            os.path.join(infra_dir, "modules", "cloud_run", "main.tf"),
+            encoding="utf-8",
+        ) as fh:
             cr_tf = fh.read()
         self.assertIn("max_instance_request_concurrency = var.ingest_concurrency", cr_tf)
         self.assertIn("max_instance_request_concurrency = var.agent_concurrency", cr_tf)
@@ -351,7 +362,10 @@ class TestTerraformAndStaticScalingPolicies(unittest.TestCase):
         self.assertEqual(cr_tf.count('name  = "CHROMA_TMP_MAX_BYTES"'), 2)
         self.assertEqual(cr_tf.count('name  = "CHROMA_TMP_MIN_FREE_BYTES"'), 2)
 
-        with open(os.path.join(infra_dir, "observability.tf"), encoding="utf-8") as fh:
+        with open(
+            os.path.join(infra_dir, "modules", "observability", "main.tf"),
+            encoding="utf-8",
+        ) as fh:
             obs_tf = fh.read()
         for alert_name in (
             "agent_high_latency_alert",

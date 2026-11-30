@@ -23,7 +23,6 @@ import hashlib
 import json
 import os
 import shutil
-import tempfile
 import threading
 from typing import Any, Callable, Dict, List, Optional
 
@@ -34,8 +33,7 @@ from langchain_core.messages import AIMessage
 
 from src.agent.memory import MEMORY_SAVER
 from src.core.storage import release_client_cache
-
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from tests.policy_helpers import REPO_ROOT, create_synthetic_repo_copy
 
 
 class FakeGCSBlob:
@@ -411,8 +409,41 @@ def make_dlp_redacted_output_response(
     )
 
 
+def make_dlp_redacted_prompt_response(
+    redacted_text: str,
+) -> modelarmor_v1.SanitizeUserPromptResponse:
+    """Builds a Model Armor `SanitizeUserPromptResponse` containing SDP de-identified `redacted_text`.
+
+    Args:
+        redacted_text: Text with sensitive spans replaced by `[INFO_TYPE]` placeholders.
+
+    Returns:
+        Configured `modelarmor_v1.SanitizeUserPromptResponse` with `EXECUTION_SUCCESS` and `MATCH_FOUND`.
+    """
+    return modelarmor_v1.SanitizeUserPromptResponse(
+        sanitization_result=modelarmor_v1.SanitizationResult(
+            filter_match_state=modelarmor_v1.FilterMatchState.MATCH_FOUND,
+            filter_results={
+                "sdp": modelarmor_v1.FilterResult(
+                    sdp_filter_result=modelarmor_v1.SdpFilterResult(
+                        deidentify_result=modelarmor_v1.SdpDeidentifyResult(
+                            execution_state=modelarmor_v1.FilterExecutionState.EXECUTION_SUCCESS,
+                            match_state=modelarmor_v1.FilterMatchState.MATCH_FOUND,
+                            data=modelarmor_v1.DataItem(text=redacted_text),
+                        )
+                    )
+                )
+            },
+        )
+    )
+
+
 def cleanup_chroma_tmpdir(*roots: str) -> None:
-    """Releases cached Chroma `PersistentClient` instances under each root directory and removes the directory tree."""
+    """Releases cached Chroma `PersistentClient` instances under each root directory and removes the directory tree.
+
+    Args:
+        *roots: One or more temporary directory roots containing per-user Chroma directories.
+    """
     for root in roots:
         if root and os.path.exists(root):
             for entry in os.scandir(root):
@@ -429,7 +460,14 @@ def reset_memory_saver() -> None:
 
 
 def parse_sse_frames(raw_sse_text: str) -> List[Dict[str, Any]]:
-    """Parses JSON `data: ...` frames (excluding `[DONE]`) from an SSE response body."""
+    """Parses JSON `data: ...` frames (excluding `[DONE]`) from an SSE response body.
+
+    Args:
+        raw_sse_text: Complete raw Server-Sent Events HTTP response payload.
+
+    Returns:
+        List of decoded JSON event dictionaries in emission order.
+    """
     frames: List[Dict[str, Any]] = []
     for raw_line in raw_sse_text.splitlines():
         line = raw_line.strip()
@@ -440,20 +478,20 @@ def parse_sse_frames(raw_sse_text: str) -> List[Dict[str, Any]]:
     return frames
 
 
-def create_synthetic_repo_copy(
-    repo_root: str = REPO_ROOT, prefix: str = "static_policy_"
-) -> str:
-    """Creates a temporary copy of `infra/` and `src/core/config.py` (without `terraform.tfvars`) for static policy mutation tests."""
-    syn_root = tempfile.mkdtemp(prefix=prefix)
-    os.makedirs(os.path.join(syn_root, "src", "core"), exist_ok=True)
-    shutil.copytree(
-        os.path.join(repo_root, "infra"), os.path.join(syn_root, "infra")
-    )
-    shutil.copy2(
-        os.path.join(repo_root, "src", "core", "config.py"),
-        os.path.join(syn_root, "src", "core", "config.py"),
-    )
-    syn_tfvars = os.path.join(syn_root, "infra", "terraform", "terraform.tfvars")
-    if os.path.exists(syn_tfvars):
-        os.remove(syn_tfvars)
-    return syn_root
+__all__ = [
+    "DeterministicFakeEmbeddings",
+    "FakeGCSBlob",
+    "FakeGCSBucket",
+    "GroundedCitingChatModel",
+    "REPO_ROOT",
+    "cleanup_chroma_tmpdir",
+    "create_synthetic_repo_copy",
+    "make_blocked_pi_prompt_response",
+    "make_clean_output_response",
+    "make_clean_prompt_response",
+    "make_dlp_redacted_output_response",
+    "make_dlp_redacted_prompt_response",
+    "make_test_pdf",
+    "parse_sse_frames",
+    "reset_memory_saver",
+]

@@ -12,8 +12,10 @@ import io
 import json
 import logging
 import os
+import queue
 import shutil
 import tempfile
+import threading
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -63,21 +65,28 @@ from src.core.observability import (
     DEFAULT_TELEMETRY_LOG_NAME,
     GCPJsonFormatter,
     RequestContextLogFilter,
+    flush_request_spans,
+    flush_telemetry_events,
     get_telemetry_log_name,
     record_llm_usage,
     record_retrieval_metrics,
     register_span_listener,
     register_telemetry_listener,
+    reset_trace_client,
+    shutdown_telemetry_dispatcher,
     start_span,
     telemetry as telemetry_module,
+    tracing as tracing_module,
 )
 from src.core.observability.state import (
     get_elapsed_latency_ms,
+    get_quarantined_chunks_count,
     get_recorded_spans,
     get_retrieval_scores_summary,
     get_stage_latency_ms,
     get_token_usage_summary,
     get_ttft_ms,
+    record_quarantined_chunks,
     record_retrieval_scores,
     record_span,
     record_token_usage,
@@ -378,7 +387,7 @@ class TestPhase2StructuredLoggingAndTraceCorrelation(unittest.TestCase):
             self.assertIn("logging.googleapis.com/sourceLocation", parsed)
             self.assertEqual(
                 parsed["logging.googleapis.com/sourceLocation"]["file"],
-                "observability.py",
+                os.path.basename(__file__),
             )
         finally:
             reset_request_context(token)
@@ -575,6 +584,8 @@ class TestPhase3DistributedTracingAndStageSpans(unittest.TestCase):
                 {
                     "GOOGLE_CLOUD_PROJECT": "interactive-rag",
                     "GOOGLE_CLOUD_LOCATION": "us-central1",
+                    "ALLOWED_LLM_MODELS": "gemini-2.5-flash",
+                    "ALLOWED_EMBEDDING_MODELS": "gemini-embedding-001",
                     "MODEL_ARMOR_TEMPLATE_ID": "",
                     "LOCAL_CHROMA_ROOT": chroma_root,
                     "GCS_BUCKET_NAME": "",
@@ -656,6 +667,104 @@ class TestPhase3DistributedTracingAndStageSpans(unittest.TestCase):
             reset_request_context(token)
             cleanup_chroma_tmpdir(chroma_root)
             shutil.rmtree(temp_dir, ignore_errors=True)
+
+    def test_cloud_trace_singleton_client_attributes_error_status_and_batch_write_spans(self) -> None:
+        """Verifies cached `TraceServiceClient` reuse, `reset_trace_client()`, attributes/error status, and `batch_write_spans`."""
+        reset_trace_client()
+        mock_trace_client = MagicMock()
+
+        try:
+            with patch.dict(
+                os.environ,
+                {"GOOGLE_CLOUD_PROJECT": "interactive-rag", "CLOUD_TRACE_ENABLED": "true"},
+                clear=False,
+            ), patch(
+                "google.cloud.trace_v2.TraceServiceClient",
+                return_value=mock_trace_client,
+            ) as mock_client_cls:
+                ctx = RequestContext(
+                    request_id="req-trace-batch-01",
+                    trace_id="105445aa7843bc8bf206b12000100000",
+                    root_span_id="0000000000000001",
+                    service_name="agent-api",
+                    uid="trace_tester",
+                )
+                tok = bind_request_context(ctx)
+                try:
+                    with start_span(
+                        "agent.turn",
+                        stage="turn",
+                        model_name="gemini-2.5-flash",
+                        query="Confidential patient query",
+                        chunks=3,
+                        grounded=True,
+                    ):
+                        with self.assertRaises(RuntimeError):
+                            with start_span("agent.model_call", stage="llm"):
+                                raise RuntimeError("Upstream Vertex timeout")
+
+                    flushed = flush_request_spans()
+                    self.assertEqual(flushed, 2)
+                    # Calling flush_request_spans() a second time must not re-export already flushed spans
+                    self.assertEqual(flush_request_spans(), 0)
+                finally:
+                    reset_request_context(tok)
+
+                mock_client_cls.assert_called_once()
+                mock_trace_client.batch_write_spans.assert_called_once()
+                batch_kwargs = mock_trace_client.batch_write_spans.call_args.kwargs
+                self.assertEqual(batch_kwargs["name"], "projects/interactive-rag")
+                exported_spans = batch_kwargs["spans"]
+                self.assertEqual(len(exported_spans), 2)
+
+                err_pb = exported_spans[0]
+                turn_pb = exported_spans[1]
+                self.assertEqual(err_pb.display_name.value, "agent.model_call")
+                self.assertEqual(err_pb.status.code, 13)
+                self.assertEqual(err_pb.status.message, "RuntimeError")
+
+                turn_attr_map = turn_pb.attributes.attribute_map
+                self.assertNotIn("query", turn_attr_map)
+                self.assertIn("query_sha256", turn_attr_map)
+                self.assertEqual(turn_attr_map["model_name"].string_value.value, "gemini-2.5-flash")
+                self.assertEqual(turn_attr_map["chunks"].int_value, 3)
+                self.assertTrue(turn_attr_map["grounded"].bool_value)
+
+                # Subsequent request reuses the cached singleton client without re-instantiating
+                app = create_app(title="Trace Flush App", service_name="trace-api")
+
+                @app.get("/trace-work")
+                def trace_work():
+                    with start_span("trace.work", stage="unit"):
+                        return {"ok": True}
+
+                with patch.dict(os.environ, {"AUTH_DISABLED": "true"}, clear=False):
+                    r_app = TestClient(app).get(
+                        "/trace-work",
+                        headers={"X-Cloud-Trace-Context": "abcdef0123456789abcdef0123456789/1;o=1"},
+                    )
+                    self.assertEqual(r_app.status_code, 200)
+                mock_client_cls.assert_called_once()
+                self.assertEqual(mock_trace_client.batch_write_spans.call_count, 2)
+
+                # reset_trace_client() clears the singleton so the next export initializes a new client
+                reset_trace_client()
+                ctx2 = RequestContext(
+                    request_id="req-trace-batch-02",
+                    trace_id="205445aa7843bc8bf206b12000100000",
+                    service_name="agent-api",
+                )
+                tok2 = bind_request_context(ctx2)
+                try:
+                    with start_span("agent.reset_check", stage="reset"):
+                        pass
+                    self.assertEqual(flush_request_spans(), 1)
+                finally:
+                    reset_request_context(tok2)
+                self.assertEqual(mock_client_cls.call_count, 2)
+        finally:
+            reset_trace_client()
+            self.assertIsNone(tracing_module._trace_client)
 
 
 class TestPhase4AIMonitoringAndTelemetryStream(unittest.TestCase):
@@ -870,46 +979,180 @@ class TestPhase4AIMonitoringAndTelemetryStream(unittest.TestCase):
                         model_name="gemini-2.5-flash",
                         grounded=True,
                     )
+                    self.assertTrue(flush_telemetry_events())
                     mock_cloud_logger.log_struct.assert_called_once()
         finally:
+            shutdown_telemetry_dispatcher()
             unregister()
             cleanup_chroma_tmpdir(chroma_tmp)
             shutil.rmtree(uploads_tmp, ignore_errors=True)
             reset_memory_saver()
             reset_rate_limiters()
 
+    def test_async_telemetry_queue_batching_overflow_fallback_and_shutdown(self) -> None:
+        """Verifies async telemetry batching, `queue.Full`/error stdout fallback, quarantined_chunks, and shutdown."""
+        shutdown_telemetry_dispatcher()
+        telemetry_module._cloud_loggers.clear()
+
+        ctx = RequestContext(
+            request_id="req-tel-async-01",
+            trace_id="505445aa7843bc8bf206b12000100000",
+            service_name="agent-api",
+            uid="tel_async_user",
+        )
+        tok = bind_request_context(ctx)
+        record_quarantined_chunks(2)
+        self.assertEqual(get_quarantined_chunks_count(), 2)
+
+        mock_cloud_logger = MagicMock()
+        mock_batch_cm = MagicMock()
+        mock_batch = MagicMock()
+        mock_batch_cm.__enter__.return_value = mock_batch
+        mock_batch_cm.__exit__.return_value = False
+        mock_cloud_logger.batch.return_value = mock_batch_cm
+
+        tel_logger = logging.getLogger("observability.telemetry")
+        captured_records: list[str] = []
+
+        class _CaptureHandler(logging.Handler):
+            """Captures formatted telemetry fallback log lines."""
+
+            def emit(self, record: logging.LogRecord) -> None:
+                captured_records.append(self.format(record))
+
+        try:
+            with patch.dict(
+                os.environ,
+                {
+                    "GOOGLE_CLOUD_PROJECT": "interactive-rag",
+                    "TELEMETRY_CLOUD_LOGGING_ENABLED": "true",
+                    "TELEMETRY_BATCH_MAX_SIZE": "10",
+                },
+                clear=False,
+            ), patch.object(
+                telemetry_module,
+                "_get_cloud_logger",
+                return_value=mock_cloud_logger,
+            ):
+                # 1. Hold worker on a warmup item so three burst events coalesce deterministically into batch()
+                started = threading.Event()
+                gate = threading.Event()
+                orig_ship = telemetry_module._ship_telemetry_batch
+
+                def _gated_ship(items):
+                    if any(item.record.get("event_type") == "burst.warmup" for item in items):
+                        started.set()
+                        gate.wait(timeout=2.0)
+                    return orig_ship(items)
+
+                with patch.object(telemetry_module, "_ship_telemetry_batch", side_effect=_gated_ship):
+                    telemetry_module.emit_telemetry_event("burst.warmup")
+                    self.assertTrue(started.wait(timeout=2.0))
+                    evt1 = telemetry_module.emit_telemetry_event("agent.query", model_name="gemini-2.5-flash")
+                    telemetry_module.emit_telemetry_event("agent.query", model_name="gemini-2.5-pro")
+                    telemetry_module.emit_telemetry_event("vectorstore.query")
+                    gate.set()
+                    self.assertTrue(flush_telemetry_events())
+
+                self.assertEqual(evt1["quarantined_chunks"], 2)
+                self.assertEqual(mock_cloud_logger.log_struct.call_count, 1)
+                self.assertEqual(mock_batch.log_struct.call_count, 3)
+
+                # 2. Real queue.Full overflow falls back immediately to TELEMETRY_EVENT stdout JSON
+                self.assertTrue(shutdown_telemetry_dispatcher())
+                ov_handler = _CaptureHandler()
+                tel_logger.addHandler(ov_handler)
+                gate_full = threading.Event()
+                started_full = threading.Event()
+
+                def _blocking_ship(items):
+                    started_full.set()
+                    gate_full.wait(timeout=2.0)
+                    return orig_ship(items)
+
+                try:
+                    with patch.dict(
+                        os.environ, {"TELEMETRY_QUEUE_MAXSIZE": "1"}, clear=False
+                    ), patch.object(
+                        telemetry_module, "_ship_telemetry_batch", side_effect=_blocking_ship
+                    ):
+                        telemetry_module.emit_telemetry_event("overflow.inflight")
+                        self.assertTrue(started_full.wait(timeout=1.0))
+                        telemetry_module.emit_telemetry_event("overflow.queued")
+                        telemetry_module.emit_telemetry_event("overflow.telemetry")
+                        gate_full.set()
+                        self.assertTrue(flush_telemetry_events())
+                finally:
+                    gate_full.set()
+                    tel_logger.removeHandler(ov_handler)
+                self.assertTrue(
+                    any("TELEMETRY_EVENT" in line and "overflow.telemetry" in line for line in captured_records),
+                    captured_records,
+                )
+                self.assertIsInstance(queue.Full(), Exception)
+
+                # 3. Cloud Logging publish exception falls back to TELEMETRY_EVENT stdout JSON
+                captured_records.clear()
+                mock_cloud_logger.log_struct.side_effect = RuntimeError("Cloud Logging RPC error")
+                err_handler = _CaptureHandler()
+                tel_logger.addHandler(err_handler)
+                try:
+                    telemetry_module.emit_telemetry_event("publish.err.telemetry", severity="ERROR")
+                    self.assertTrue(flush_telemetry_events())
+                finally:
+                    tel_logger.removeHandler(err_handler)
+                self.assertTrue(
+                    any("TELEMETRY_EVENT" in line and "publish.err.telemetry" in line for line in captured_records),
+                    captured_records,
+                )
+
+                # 4. Clean shutdown drains and resets _dispatcher
+                self.assertTrue(shutdown_telemetry_dispatcher())
+                self.assertIsNone(telemetry_module._dispatcher)
+        finally:
+            shutdown_telemetry_dispatcher()
+            reset_request_context(tok)
+
 
 class TestPhase5ObservabilityInfrastructureAndStaticPolicies(unittest.TestCase):
-    """Phase 5: Regional Observability Infrastructure in Terraform & Static Policy Checks."""
+    """Phase 5: Regional Observability Infrastructure in Modular Terraform & Static Policy Checks."""
 
     def test_terraform_observability_infrastructure_definitions(self) -> None:
-        """Verifies `infra/terraform/` declares regional observability log buckets, sinks, log-based metrics, and dashboards."""
+        """Verifies modular `infra/terraform/` declares regional observability buckets, env-scoped sinks/metrics, channels, and alerts."""
         infra_dir = os.path.join(REPO_ROOT, "infra", "terraform")
 
         with open(os.path.join(infra_dir, "apis.tf"), encoding="utf-8") as fh:
             apis_tf = fh.read()
         self.assertIn('"monitoring.googleapis.com"', apis_tf)
         self.assertIn('"cloudtrace.googleapis.com"', apis_tf)
+        self.assertIn('"cloudkms.googleapis.com"', apis_tf)
 
-        with open(os.path.join(infra_dir, "iam.tf"), encoding="utf-8") as fh:
+        with open(os.path.join(infra_dir, "modules", "iam", "main.tf"), encoding="utf-8") as fh:
             iam_tf = fh.read()
         self.assertIn('resource "google_project_iam_member" "backend_metric_writer"', iam_tf)
         self.assertIn('role    = "roles/monitoring.metricWriter"', iam_tf)
         self.assertIn('resource "google_project_iam_member" "backend_trace_agent"', iam_tf)
         self.assertIn('role    = "roles/cloudtrace.agent"', iam_tf)
 
-        with open(os.path.join(infra_dir, "cloud_run.tf"), encoding="utf-8") as fh:
+        with open(
+            os.path.join(infra_dir, "modules", "cloud_run", "main.tf"), encoding="utf-8"
+        ) as fh:
             cloud_run_tf = fh.read()
+        self.assertIn('telemetry_log_name = "interactiverag-telemetry-${var.environment}"', cloud_run_tf)
         self.assertEqual(cloud_run_tf.count('name  = "TELEMETRY_LOG_NAME"'), 2)
-        self.assertEqual(cloud_run_tf.count('value = "interactiverag-telemetry"'), 2)
+        self.assertEqual(cloud_run_tf.count("value = local.telemetry_log_name"), 2)
         self.assertEqual(cloud_run_tf.count('name  = "STRUCTURED_LOGGING"'), 2)
         self.assertEqual(cloud_run_tf.count('name  = "CLOUD_TRACE_ENABLED"'), 2)
 
-        with open(os.path.join(infra_dir, "observability.tf"), encoding="utf-8") as fh:
+        with open(
+            os.path.join(infra_dir, "modules", "observability", "main.tf"), encoding="utf-8"
+        ) as fh:
             obs_tf = fh.read()
         self.assertIn('resource "google_logging_project_bucket_config" "observability_telemetry"', obs_tf)
         self.assertIn("retention_days   = var.observability_log_retention_days", obs_tf)
         self.assertIn('resource "google_logging_project_sink" "observability_sink"', obs_tf)
+        self.assertIn('telemetry_log_id         = "interactiverag-telemetry-${var.environment}"', obs_tf)
+        self.assertIn('metric_prefix            = "${var.app_name}-${var.environment}"', obs_tf)
         for metric_name in (
             "agent_turn_latency_ms",
             "agent_ttft_ms",
@@ -923,11 +1166,22 @@ class TestPhase5ObservabilityInfrastructureAndStaticPolicies(unittest.TestCase):
             "ingest_chunks_added",
         ):
             self.assertIn(f'resource "google_logging_metric" "{metric_name}"', obs_tf)
+            self.assertIn(f'name            = "${{local.metric_prefix}}/{metric_name}"' if metric_name not in ("agent_ungrounded_answers", "ingest_chunks_added") else f"/{metric_name}", obs_tf)
         self.assertIn('resource "google_monitoring_dashboard" "observability_dashboard"', obs_tf)
+        self.assertIn('resource "google_monitoring_notification_channel" "email"', obs_tf)
+        self.assertIn('resource "google_monitoring_notification_channel" "pubsub"', obs_tf)
+        self.assertIn('check "prod_alert_notification_channels"', obs_tf)
+        self.assertEqual(obs_tf.count("notification_channels = local.alert_notification_channel_ids"), 3)
 
         with open(os.path.join(infra_dir, "variables.tf"), encoding="utf-8") as fh:
             vars_tf = fh.read()
-        self.assertIn('variable "observability_log_retention_days"', vars_tf)
+        for var_name in (
+            "observability_log_retention_days",
+            "alert_notification_emails",
+            "alert_notification_pubsub_topic",
+            "alert_notification_channel_ids",
+        ):
+            self.assertIn(f'variable "{var_name}"', vars_tf)
 
         with open(os.path.join(infra_dir, "outputs.tf"), encoding="utf-8") as fh:
             outputs_tf = fh.read()
@@ -936,29 +1190,68 @@ class TestPhase5ObservabilityInfrastructureAndStaticPolicies(unittest.TestCase):
             "observability_log_sink_name",
             "application_telemetry_log_name",
             "observability_dashboard_id",
+            "alert_policy_ids",
+            "notification_channel_ids",
         ):
             self.assertIn(f'output "{out_name}"', outputs_tf)
 
     def test_static_policy_verifier_enforces_observability_and_regional_rules(self) -> None:
-        """Verifies `evaluate_repo_static_policies` catches non-regional observability bucket or disabled structured logging."""
+        """Verifies `evaluate_repo_static_policies` catches non-regional buckets, disabled logging, unscoped metrics, and unwired channels."""
         ok, violations = evaluate_repo_static_policies(REPO_ROOT)
         self.assertTrue(ok, f"Expected static policy check to pass, got: {violations}")
         self.assertEqual(violations, [])
 
         syn_root = create_synthetic_repo_copy(REPO_ROOT, prefix="obs_static_policy_")
         try:
-            obs_path = os.path.join(syn_root, "infra", "terraform", "observability.tf")
+            obs_path = os.path.join(
+                syn_root, "infra", "terraform", "modules", "observability", "main.tf"
+            )
             with open(obs_path, encoding="utf-8") as fh:
                 orig_obs = fh.read()
             with open(obs_path, "w", encoding="utf-8") as fh:
-                fh.write(orig_obs.replace("location         = var.region", 'location         = "global"', 1))
+                fh.write(
+                    orig_obs.replace(
+                        "location         = var.region",
+                        'location         = "global"',
+                        1,
+                    )
+                )
             ok_obs, v_obs = evaluate_repo_static_policies(syn_root)
             self.assertFalse(ok_obs)
             self.assertTrue(any("observability_telemetry" in m for m in v_obs), v_obs)
+
+            # Unscoped metric name (missing ${var.environment})
+            with open(obs_path, "w", encoding="utf-8") as fh:
+                fh.write(
+                    orig_obs.replace(
+                        'metric_prefix            = "${var.app_name}-${var.environment}"',
+                        'metric_prefix            = "unscoped-prefix"',
+                        1,
+                    )
+                )
+            ok_metric, v_metric = evaluate_repo_static_policies(syn_root)
+            self.assertFalse(ok_metric)
+            self.assertTrue(any("env-scoped" in m for m in v_metric), v_metric)
+
+            # Alert policy missing notification_channels
+            with open(obs_path, "w", encoding="utf-8") as fh:
+                fh.write(
+                    orig_obs.replace(
+                        "  notification_channels = local.alert_notification_channel_ids\n",
+                        "",
+                        1,
+                    )
+                )
+            ok_nc, v_nc = evaluate_repo_static_policies(syn_root)
+            self.assertFalse(ok_nc)
+            self.assertTrue(any("notification_channels" in m for m in v_nc), v_nc)
+
             with open(obs_path, "w", encoding="utf-8") as fh:
                 fh.write(orig_obs)
 
-            cr_path = os.path.join(syn_root, "infra", "terraform", "cloud_run.tf")
+            cr_path = os.path.join(
+                syn_root, "infra", "terraform", "modules", "cloud_run", "main.tf"
+            )
             with open(cr_path, encoding="utf-8") as fh:
                 orig_cr = fh.read()
             with open(cr_path, "w", encoding="utf-8") as fh:

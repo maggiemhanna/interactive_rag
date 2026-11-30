@@ -1,0 +1,1547 @@
+{
+  "components": {
+    "schemas": {
+      "AgentRequest": {
+        "description": "Validated JSON request payload for `POST /agent` and `POST /agent/stream`.",
+        "properties": {
+          "collection_name": {
+            "description": "Name of the Chroma vectorstore collection",
+            "title": "Collection Name",
+            "type": "string"
+          },
+          "embedding_model": {
+            "default": "",
+            "description": "Approved Vertex AI embedding model name (defaults to first entry in ALLOWED_EMBEDDING_MODELS)",
+            "title": "Embedding Model",
+            "type": "string"
+          },
+          "model_name": {
+            "default": "",
+            "description": "Approved Vertex AI generative LLM model name (defaults to first entry in ALLOWED_LLM_MODELS)",
+            "title": "Model Name",
+            "type": "string"
+          },
+          "query": {
+            "description": "Query or question for the Agentic RAG assistant",
+            "title": "Query",
+            "type": "string"
+          },
+          "stream": {
+            "default": false,
+            "description": "Whether to stream message events via Server-Sent Events (SSE)",
+            "title": "Stream",
+            "type": "boolean"
+          },
+          "thread_id": {
+            "default": "1",
+            "description": "LangGraph thread ID for session state",
+            "title": "Thread Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "collection_name"
+        ],
+        "title": "AgentRequest",
+        "type": "object"
+      },
+      "AgentResponse": {
+        "description": "Structured JSON response returned by `POST /agent` when `stream=False`.",
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "collection_name": {
+            "title": "Collection Name",
+            "type": "string"
+          },
+          "compliance": {
+            "$ref": "#/components/schemas/ComplianceMetadata"
+          },
+          "messages": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "status": {
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "answer",
+          "collection_name",
+          "messages",
+          "compliance"
+        ],
+        "title": "AgentResponse",
+        "type": "object"
+      },
+      "CollectionDeleteResponse": {
+        "description": "Confirmation payload returned by `DELETE /collections/{collection_name}`.",
+        "properties": {
+          "collection_name": {
+            "description": "Name of the deleted Chroma collection.",
+            "title": "Collection Name",
+            "type": "string"
+          },
+          "message": {
+            "description": "Human-readable deletion confirmation message.",
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "default": "success",
+            "description": "Deletion status indicator.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "collection_name"
+        ],
+        "title": "CollectionDeleteResponse",
+        "type": "object"
+      },
+      "CollectionDetail": {
+        "description": "Metadata summary for a single tenant ChromaDB collection.",
+        "properties": {
+          "count": {
+            "description": "Number of indexed document chunks in the collection.",
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "embedding_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Approved Vertex AI embedding model bound to this collection, when known.",
+            "title": "Embedding Model"
+          },
+          "name": {
+            "description": "Validated Chroma collection identifier.",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "CollectionDetail",
+        "type": "object"
+      },
+      "CollectionListResponse": {
+        "description": "Response payload returned by `GET /collections`.",
+        "properties": {
+          "allowed_embedding_models": {
+            "description": "Server-approved Vertex AI embedding model identifiers.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Embedding Models",
+            "type": "array"
+          },
+          "allowed_llm_models": {
+            "description": "Server-approved Vertex AI generative LLM model identifiers.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Llm Models",
+            "type": "array"
+          },
+          "collections": {
+            "description": "Ordered list of collection names owned by the user.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Collections",
+            "type": "array"
+          },
+          "default_embedding_model": {
+            "description": "Primary default embedding model identifier.",
+            "title": "Default Embedding Model",
+            "type": "string"
+          },
+          "default_llm_model": {
+            "description": "Primary default generative LLM model identifier.",
+            "title": "Default Llm Model",
+            "type": "string"
+          },
+          "details": {
+            "description": "Per-collection chunk counts and bound embedding models.",
+            "items": {
+              "$ref": "#/components/schemas/CollectionDetail"
+            },
+            "title": "Details",
+            "type": "array"
+          }
+        },
+        "required": [
+          "collections",
+          "details",
+          "allowed_llm_models",
+          "allowed_embedding_models",
+          "default_llm_model",
+          "default_embedding_model"
+        ],
+        "title": "CollectionListResponse",
+        "type": "object"
+      },
+      "ComplianceMetadata": {
+        "description": "EU AI Act Art. 50 AI transparency, grounding & Model Armor provenance metadata.",
+        "properties": {
+          "ai_generated": {
+            "default": true,
+            "description": "True when generated by the LLM; False when replaced by a deterministic safety/security refusal",
+            "title": "Ai Generated",
+            "type": "boolean"
+          },
+          "citation_count": {
+            "default": 0,
+            "description": "Number of inline document page citations present in the final answer",
+            "title": "Citation Count",
+            "type": "integer"
+          },
+          "filters_checked": {
+            "description": "Cloud Model Armor filter suites evaluated on this turn",
+            "items": {
+              "type": "string"
+            },
+            "title": "Filters Checked",
+            "type": "array"
+          },
+          "grounded": {
+            "default": false,
+            "description": "True when the answer cites retrieved document chunks and was not blocked by guardrails",
+            "title": "Grounded",
+            "type": "boolean"
+          },
+          "grounding_enforced": {
+            "default": true,
+            "description": "Indicates system-level grounding and citation guardrails were enforced",
+            "title": "Grounding Enforced",
+            "type": "boolean"
+          },
+          "guardrail_actions": {
+            "description": "All Cloud Model Armor and Gemini safety actions (blocks, quarantines, or redactions) triggered on this turn",
+            "items": {
+              "$ref": "#/components/schemas/GuardrailAction"
+            },
+            "title": "Guardrail Actions",
+            "type": "array"
+          },
+          "model": {
+            "description": "Approved regional Vertex AI LLM model identifier",
+            "title": "Model",
+            "type": "string"
+          },
+          "model_armor_active": {
+            "default": false,
+            "description": "True when Google Cloud Model Armor actively screened this turn",
+            "title": "Model Armor Active",
+            "type": "boolean"
+          },
+          "pii_filtered": {
+            "default": false,
+            "description": "True when Sensitive Data Protection / Model Armor redacted PII during the request",
+            "title": "Pii Filtered",
+            "type": "boolean"
+          },
+          "region": {
+            "description": "Pinned single GCP region where inference and retrieval executed",
+            "title": "Region",
+            "type": "string"
+          },
+          "request_id": {
+            "description": "End-to-end audit correlation identifier",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "retrieved_chunks": {
+            "default": 0,
+            "description": "Number of vectorstore chunks retrieved during this turn",
+            "title": "Retrieved Chunks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "region",
+          "request_id"
+        ],
+        "title": "ComplianceMetadata",
+        "type": "object"
+      },
+      "DSARCollectionSummary": {
+        "description": "Collection summary included inside a GDPR Art. 15 personal data inventory.",
+        "properties": {
+          "count": {
+            "description": "Number of stored chunks in the collection.",
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "description": "Chroma collection identifier.",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "DSARCollectionSummary",
+        "type": "object"
+      },
+      "DSARUploadedPDF": {
+        "description": "Metadata entry for an archived PDF object stored in GCS for the authenticated user.",
+        "properties": {
+          "blob_name": {
+            "description": "Full GCS object path under the user's upload prefix.",
+            "title": "Blob Name",
+            "type": "string"
+          },
+          "filename": {
+            "description": "Sanitized original PDF display filename.",
+            "title": "Filename",
+            "type": "string"
+          },
+          "size_bytes": {
+            "description": "Stored GCS object size in bytes.",
+            "minimum": 0.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO-8601 object last-updated timestamp, if available.",
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "filename",
+          "blob_name",
+          "size_bytes"
+        ],
+        "title": "DSARUploadedPDF",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "description": "Standardized JSON error payload returned by HTTP error responses.",
+        "properties": {
+          "detail": {
+            "description": "Sanitized human-readable error description.",
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "GuardrailAction": {
+        "description": "Structured record of a Cloud Model Armor or Gemini safety action triggered during the turn.",
+        "properties": {
+          "action": {
+            "description": "Action taken by the guardrail ('blocked', 'quarantined', or 'redacted')",
+            "title": "Action",
+            "type": "string"
+          },
+          "details": {
+            "description": "Optional matched subcategories (e.g. HARASSMENT, DANGEROUS for RAI)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Details",
+            "type": "array"
+          },
+          "filter": {
+            "description": "Filter identifier (pi_and_jailbreak, malicious_uri, rai, sdp, gemini_safety)",
+            "title": "Filter",
+            "type": "string"
+          },
+          "label": {
+            "description": "Human-readable filter name",
+            "title": "Label",
+            "type": "string"
+          },
+          "stage": {
+            "description": "Pipeline stage ('input', 'retrieval', 'model', or 'output')",
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filter",
+          "label",
+          "action",
+          "stage"
+        ],
+        "title": "GuardrailAction",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "description": "Shallow container liveness and readiness probe payload returned by `GET /health`.",
+        "properties": {
+          "service": {
+            "description": "Logical microservice identifier (`'ingest-api'` or `'agent-api'`).",
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "description": "Health status indicator (`'ok'` when healthy).",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "service"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "QueryRequest": {
+        "description": "JSON request schema for `POST /query` similarity search over a Chroma collection.",
+        "properties": {
+          "collection_name": {
+            "description": "Name of the Chroma vectorstore collection",
+            "title": "Collection Name",
+            "type": "string"
+          },
+          "embedding_model": {
+            "default": "",
+            "description": "Approved Vertex AI embedding model name (defaults to first entry in ALLOWED_EMBEDDING_MODELS)",
+            "title": "Embedding Model",
+            "type": "string"
+          },
+          "k": {
+            "default": 5,
+            "description": "Number of results to retrieve (1-50)",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "K",
+            "type": "integer"
+          },
+          "query": {
+            "description": "Query text to search for in vector store",
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "collection_name"
+        ],
+        "title": "QueryRequest",
+        "type": "object"
+      },
+      "QueryResponse": {
+        "description": "Structured JSON response returned by `POST /query`.",
+        "properties": {
+          "collection_name": {
+            "description": "Target Chroma collection name.",
+            "title": "Collection Name",
+            "type": "string"
+          },
+          "query": {
+            "description": "Validated search query text.",
+            "title": "Query",
+            "type": "string"
+          },
+          "results": {
+            "description": "Ordered list of sanitized matching chunks.",
+            "items": {
+              "$ref": "#/components/schemas/QueryResultItem"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "results_count": {
+            "description": "Number of returned document chunks after security screening.",
+            "minimum": 0.0,
+            "title": "Results Count",
+            "type": "integer"
+          },
+          "status": {
+            "default": "success",
+            "description": "Request execution status label.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "collection_name",
+          "results_count"
+        ],
+        "title": "QueryResponse",
+        "type": "object"
+      },
+      "QueryResultItem": {
+        "description": "Single sanitized document chunk returned by `POST /query`.",
+        "properties": {
+          "metadata": {
+            "additionalProperties": true,
+            "description": "Chunk metadata dictionary (including `source` filename and 0-indexed `page`).",
+            "title": "Metadata",
+            "type": "object"
+          },
+          "page_content": {
+            "description": "Cloud DLP-sanitized text content of the matching document chunk.",
+            "title": "Page Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page_content"
+        ],
+        "title": "QueryResultItem",
+        "type": "object"
+      },
+      "UserDataEraseResponse": {
+        "description": "GDPR Art. 17 (Right to Erasure) summary returned by `DELETE /compliance/my-data`.",
+        "properties": {
+          "deleted_gcs_live_objects": {
+            "description": "Count of live GCS objects permanently deleted.",
+            "minimum": 0.0,
+            "title": "Deleted Gcs Live Objects",
+            "type": "integer"
+          },
+          "deleted_gcs_noncurrent_versions": {
+            "description": "Count of noncurrent GCS object versions permanently deleted.",
+            "minimum": 0.0,
+            "title": "Deleted Gcs Noncurrent Versions",
+            "type": "integer"
+          },
+          "deleted_identity_account": {
+            "description": "True when the Identity Platform user account was deleted by this call.",
+            "title": "Deleted Identity Account",
+            "type": "boolean"
+          },
+          "deleted_local_chroma": {
+            "description": "True when local `/tmp/chroma_db/{uid}` was removed.",
+            "title": "Deleted Local Chroma",
+            "type": "boolean"
+          },
+          "deleted_local_uploads": {
+            "description": "True when local `/tmp/uploads/{uid}` was removed.",
+            "title": "Deleted Local Uploads",
+            "type": "boolean"
+          },
+          "deleted_memory_threads": {
+            "description": "Count of LangGraph conversation threads purged.",
+            "minimum": 0.0,
+            "title": "Deleted Memory Threads",
+            "type": "integer"
+          },
+          "identity_deletion_status": {
+            "description": "Identity account deletion outcome (`'deleted'`, `'not_found'`, or `'skipped_local_bypass'`).",
+            "title": "Identity Deletion Status",
+            "type": "string"
+          },
+          "message": {
+            "description": "Human-readable confirmation of complete erasure.",
+            "title": "Message",
+            "type": "string"
+          },
+          "request_id": {
+            "description": "End-to-end audit correlation identifier.",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "default": "success",
+            "description": "Erasure outcome status indicator.",
+            "title": "Status",
+            "type": "string"
+          },
+          "storage_backend": {
+            "description": "Persistence backend erased (`'gcs'` or `'local'`).",
+            "enum": [
+              "gcs",
+              "local"
+            ],
+            "title": "Storage Backend",
+            "type": "string"
+          },
+          "uid": {
+            "description": "Verified tenant user identifier erased.",
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "request_id",
+          "uid",
+          "storage_backend",
+          "deleted_gcs_live_objects",
+          "deleted_gcs_noncurrent_versions",
+          "deleted_local_chroma",
+          "deleted_local_uploads",
+          "deleted_memory_threads",
+          "deleted_identity_account",
+          "identity_deletion_status"
+        ],
+        "title": "UserDataEraseResponse",
+        "type": "object"
+      },
+      "UserDataInventoryResponse": {
+        "description": "GDPR Art. 15 (Right of Access) personal data inventory returned by `GET /compliance/my-data`.",
+        "properties": {
+          "collection_count": {
+            "description": "Total number of Chroma collections owned.",
+            "minimum": 0.0,
+            "title": "Collection Count",
+            "type": "integer"
+          },
+          "collections": {
+            "description": "Per-collection chunk inventory.",
+            "items": {
+              "$ref": "#/components/schemas/DSARCollectionSummary"
+            },
+            "title": "Collections",
+            "type": "array"
+          },
+          "gcs_bucket": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Configured GCS bucket name when running with GCS persistence, else `null`.",
+            "title": "Gcs Bucket"
+          },
+          "gcs_live_object_count": {
+            "description": "Number of live GCS objects under `users/{uid}/`.",
+            "minimum": 0.0,
+            "title": "Gcs Live Object Count",
+            "type": "integer"
+          },
+          "gcs_noncurrent_version_count": {
+            "description": "Number of noncurrent GCS object versions retained under `users/{uid}/`.",
+            "minimum": 0.0,
+            "title": "Gcs Noncurrent Version Count",
+            "type": "integer"
+          },
+          "gcs_total_bytes": {
+            "description": "Total bytes across live and noncurrent GCS objects.",
+            "minimum": 0.0,
+            "title": "Gcs Total Bytes",
+            "type": "integer"
+          },
+          "generated_at": {
+            "description": "ISO-8601 UTC timestamp when the inventory was generated.",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "local_cache_bytes": {
+            "description": "Local `/tmp` Chroma and upload cache byte usage.",
+            "minimum": 0.0,
+            "title": "Local Cache Bytes",
+            "type": "integer"
+          },
+          "memory_thread_count": {
+            "description": "Number of active LangGraph conversation checkpoint threads for the user.",
+            "minimum": 0.0,
+            "title": "Memory Thread Count",
+            "type": "integer"
+          },
+          "region": {
+            "description": "Pinned single GCP region where tenant data resides.",
+            "title": "Region",
+            "type": "string"
+          },
+          "request_id": {
+            "description": "End-to-end audit correlation identifier.",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "storage_backend": {
+            "description": "Active persistence backend (`'gcs'` or `'local'`).",
+            "enum": [
+              "gcs",
+              "local"
+            ],
+            "title": "Storage Backend",
+            "type": "string"
+          },
+          "total_bytes": {
+            "description": "Total personal data byte footprint across active storage.",
+            "minimum": 0.0,
+            "title": "Total Bytes",
+            "type": "integer"
+          },
+          "total_chunks": {
+            "description": "Total number of indexed vector chunks across collections.",
+            "minimum": 0.0,
+            "title": "Total Chunks",
+            "type": "integer"
+          },
+          "uid": {
+            "description": "Verified tenant user identifier.",
+            "title": "Uid",
+            "type": "string"
+          },
+          "uploaded_pdf_count": {
+            "description": "Total archived live PDF objects in GCS.",
+            "minimum": 0.0,
+            "title": "Uploaded Pdf Count",
+            "type": "integer"
+          },
+          "uploaded_pdfs": {
+            "description": "Archived PDF object metadata entries.",
+            "items": {
+              "$ref": "#/components/schemas/DSARUploadedPDF"
+            },
+            "title": "Uploaded Pdfs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "uid",
+          "generated_at",
+          "region",
+          "storage_backend",
+          "collection_count",
+          "total_chunks",
+          "collections",
+          "uploaded_pdf_count",
+          "uploaded_pdfs",
+          "gcs_live_object_count",
+          "gcs_noncurrent_version_count",
+          "gcs_total_bytes",
+          "local_cache_bytes",
+          "total_bytes",
+          "memory_thread_count",
+          "request_id"
+        ],
+        "title": "UserDataInventoryResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "FirebaseBearerAuth": {
+        "bearerFormat": "JWT",
+        "description": "Google Identity Platform / Firebase RS256 ID token (Authorization: Bearer <ID_TOKEN>).",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Interactive Read & Control-Plane service for multi-tenant Agentic RAG. Requires Google Identity Platform / Firebase Bearer JWT authentication (except `/health`) and enforces RBAC, Model Armor screening, Cloud DLP redaction, EU AI Act Art. 50 provenance metadata, and GDPR Art. 15/17 self-service DSAR controls.",
+    "title": "Agentic RAG API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/agent": {
+      "post": {
+        "description": "Executes an Agentic RAG turn for `user`, returning grounded JSON or an SSE `StreamingResponse`.\n\nPre-validates per-user query rate limits, Model Armor fail-closed configuration, and the\ntenant's synced ChromaDB collection before starting execution so rate-limited, unscreened,\nor missing-collection requests fail fast across both JSON and SSE streaming modes.\n\nArgs:\n    request: Validated `AgentRequest` specifying `query`, `collection_name`, models, and `stream`.\n    user: Verified `AuthenticatedUser` satisfying RBAC (`viewer`, `user`, or `admin`).\n\nReturns:\n    JSON dictionary conforming to `AgentResponse` when `stream=False`, or an SSE\n    `StreamingResponse` when `stream=True`.\n\nRaises:\n    HTTPException: With status `401`/`403` on auth/RBAC denial, `404` when the collection\n        does not exist, `409` on distributed lock timeout, `429` on rate-limit excess,\n        `503` when fail-closed security screening is unavailable, or `500` on unexpected errors.",
+        "operationId": "agent_agent_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentResponse"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "example": "data: {\"event\": \"message\", \"message\": {\"type\": \"ai\", \"content\": \"...\"}}\n\ndata: [DONE]\n\n",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-Sent Events (`text/event-stream`) yielding message events, a terminal `compliance` provenance frame, and `data: [DONE]`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, malformed, expired, revoked, or invalid Bearer ID token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Insufficient role permissions, unverified email, or blocked email domain."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Requested Chroma collection was not found for the authenticated user."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Distributed tenant ChromaDB lock contention timeout."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request payload failed schema, model allowlist, or guardrail validation."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Per-user query rate limit exceeded."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Sanitized internal server error."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Model Armor / Cloud DLP screening or identity verification unavailable."
+          }
+        },
+        "security": [
+          {
+            "FirebaseBearerAuth": []
+          }
+        ],
+        "summary": "Run an Agentic RAG turn (JSON or SSE stream)",
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
+    "/agent/stream": {
+      "post": {
+        "description": "Dedicated Server-Sent Events (`text/event-stream`) endpoint forcing `stream=True`.\n\nArgs:\n    request: Validated `AgentRequest` payload.\n    user: Verified `AuthenticatedUser` satisfying RBAC (`viewer`, `user`, or `admin`).\n\nReturns:\n    `StreamingResponse` yielding SSE `message`, `compliance`, and `[DONE]` frames.\n\nRaises:\n    HTTPException: Same error status codes (`401`, `403`, `404`, `409`, `429`, `500`, `503`)\n        as `POST /agent` if pre-flight checks fail before streaming starts.",
+        "operationId": "agent_stream_agent_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "example": "data: {\"event\": \"message\", \"message\": {\"type\": \"ai\", \"content\": \"...\"}}\n\ndata: [DONE]\n\n",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-Sent Events (`text/event-stream`) yielding message events, a terminal `compliance` provenance frame, and `data: [DONE]`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, malformed, expired, revoked, or invalid Bearer ID token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Insufficient role permissions, unverified email, or blocked email domain."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Requested Chroma collection was not found for the authenticated user."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Distributed tenant ChromaDB lock contention timeout."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request payload failed schema, model allowlist, or guardrail validation."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Per-user query rate limit exceeded."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Sanitized internal server error."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Model Armor / Cloud DLP screening or identity verification unavailable."
+          }
+        },
+        "security": [
+          {
+            "FirebaseBearerAuth": []
+          }
+        ],
+        "summary": "Stream an Agentic RAG turn via Server-Sent Events",
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
+    "/collections": {
+      "get": {
+        "description": "Lists all existing ChromaDB collections and chunk counts for the authenticated user.\n\nArgs:\n    current_user: Verified `AuthenticatedUser` injected by `require_roles('viewer', 'user', 'admin')`.\n\nReturns:\n    JSON payload conforming to `CollectionListResponse` with `'collections'`, `'details'`,\n    and approved LLM/embedding model catalogs.\n\nRaises:\n    HTTPException: HTTP 500 if ChromaDB sync or model catalog configuration fails.",
+        "operationId": "get_collections_collections_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, expired, revoked, or invalid Bearer token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Insufficient role or email verification/domain policy failure."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error."
+          }
+        },
+        "security": [
+          {
+            "FirebaseBearerAuth": []
+          }
+        ],
+        "summary": "List tenant Chroma collections and approved models",
+        "tags": [
+          "Collections"
+        ]
+      }
+    },
+    "/collections/{collection_name}": {
+      "delete": {
+        "description": "Deletes a specific ChromaDB vector collection belonging to the authenticated user.\n\nKeeps `collection_name` validation inside the handler so invalid identifiers emit\nstructured `collection.delete` audit events before returning HTTP 422.\n\nArgs:\n    collection_name: URL path parameter naming the collection to remove.\n    current_user: Verified `AuthenticatedUser` injected by `require_roles('user', 'admin')`.\n\nReturns:\n    `CollectionDeleteResponse` confirming deletion of `collection_name`.\n\nRaises:\n    HTTPException: HTTP 404 if absent, HTTP 409 on lock timeout, HTTP 422 on invalid\n        collection name, or HTTP 500 on unexpected storage errors.",
+        "operationId": "delete_collection_collections__collection_name__delete",
+        "parameters": [
+          {
+            "description": "Target Chroma collection name matching ^[a-zA-Z0-9_-]{1,64}$.",
+            "in": "path",
+            "name": "collection_name",
+            "required": true,
+            "schema": {
+              "description": "Target Chroma collection name matching ^[a-zA-Z0-9_-]{1,64}$.",
+              "title": "Collection Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionDeleteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, expired, revoked, or invalid Bearer token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Insufficient role or email verification/domain policy failure."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Collection not found for this user."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Distributed GCS write lock timeout."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid collection_name identifier."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error."
+          }
+        },
+        "security": [
+          {
+            "FirebaseBearerAuth": []
+          }
+        ],
+        "summary": "Delete a tenant Chroma collection",
+        "tags": [
+          "Collections"
+        ]
+      }
+    },
+    "/compliance/my-data": {
+      "delete": {
+        "description": "GDPR Art. 17 (Right to Erasure) \u2014 permanently deletes GCS versions, caches, memory, and Identity account.\n\nArgs:\n    current_user: Verified `AuthenticatedUser` injected by `require_roles('user', 'admin')`.\n\nReturns:\n    `UserDataEraseResponse` detailing erased GCS objects, local caches, memory threads,\n    and Identity Platform account deletion status.\n\nRaises:\n    HTTPException: HTTP 409 if the GCS write lock times out; HTTP 500 on partial failure or\n        internal storage/identity error (safe for idempotent retry).",
+        "operationId": "erase_my_data_compliance_my_data_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDataEraseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, expired, revoked, or invalid Bearer token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Insufficient role or email verification/domain policy failure."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Distributed GCS write lock timeout (identity left intact for retry)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error or partial failure during Identity Platform account deletion."
+          }
+        },
+        "security": [
+          {
+            "FirebaseBearerAuth": []
+          }
+        ],
+        "summary": "Erase all stored data, memory, and Identity account (GDPR Art. 17)",
+        "tags": [
+          "Compliance"
+        ]
+      },
+      "get": {
+        "description": "GDPR Art. 15 (Right of Access) \u2014 returns per-user inventory of collections, PDFs, bytes, and threads.\n\nArgs:\n    current_user: Verified `AuthenticatedUser` injected by `require_roles('viewer', 'user', 'admin')`.\n\nReturns:\n    JSON inventory dictionary conforming to `UserDataInventoryResponse`.\n\nRaises:\n    HTTPException: HTTP 500 if inventory inspection fails.",
+        "operationId": "export_my_data_inventory_compliance_my_data_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDataInventoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, expired, revoked, or invalid Bearer token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Insufficient role or email verification/domain policy failure."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error."
+          }
+        },
+        "security": [
+          {
+            "FirebaseBearerAuth": []
+          }
+        ],
+        "summary": "Export GDPR Art. 15 personal data inventory",
+        "tags": [
+          "Compliance"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "description": "Unauthenticated shallow container liveness and readiness probe endpoint for Cloud Run.\n\nReturns:\n    `HealthResponse` indicating `status='ok'` and the logical `service` name.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Shallow container health check",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/query": {
+      "post": {
+        "description": "Executes top-`k` vector similarity search over a user's Chroma collection.\n\nArgs:\n    request: Validated `QueryRequest` specifying `query`, `collection_name`, `k`, and `embedding_model`.\n    user: Verified `AuthenticatedUser` satisfying RBAC (`viewer`, `user`, or `admin`).\n\nReturns:\n    JSON response conforming to `QueryResponse` containing sanitized chunk `results` and `results_count`.\n\nRaises:\n    HTTPException: With status `401`/`403` on auth/RBAC denial, `404` when the collection\n        does not exist, `409` on distributed lock timeout, `429` on rate-limit excess,\n        `503` when fail-closed security screening is unavailable, or `500` on unexpected errors.",
+        "operationId": "query_query_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, malformed, expired, revoked, or invalid Bearer ID token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Insufficient role permissions, unverified email, or blocked email domain."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Requested Chroma collection was not found for the authenticated user."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Distributed tenant ChromaDB lock contention timeout."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request payload failed schema, model allowlist, or guardrail validation."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Per-user query rate limit exceeded."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Sanitized internal server error."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Model Armor / Cloud DLP screening or identity verification unavailable."
+          }
+        },
+        "security": [
+          {
+            "FirebaseBearerAuth": []
+          }
+        ],
+        "summary": "Run top-k similarity search over a collection",
+        "tags": [
+          "Query"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "description": "HTTPS Load Balancer path",
+      "url": "/api/agent"
+    },
+    {
+      "description": "Local development",
+      "url": "http://localhost:8001"
+    }
+  ],
+  "tags": [
+    {
+      "description": "Shallow unauthenticated container liveness and readiness probe.",
+      "name": "Health"
+    },
+    {
+      "description": "Hardened LangGraph Agentic RAG Q&A (synchronous JSON and SSE streaming).",
+      "name": "Agent"
+    },
+    {
+      "description": "Direct top-k vectorstore similarity search with Cloud DLP sanitization.",
+      "name": "Query"
+    },
+    {
+      "description": "Tenant-isolated ChromaDB collection listing and deletion.",
+      "name": "Collections"
+    },
+    {
+      "description": "GDPR Art. 15 Right of Access and Art. 17 Right to Erasure endpoints.",
+      "name": "Compliance"
+    }
+  ]
+}
