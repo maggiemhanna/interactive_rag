@@ -2,16 +2,18 @@
 # InteractiveRAG — Reproducible Cloud Build, Terraform & Governance Automation
 #
 # Typical end-to-end deployment workflow:
-#   1. `make bootstrap`    -> Enables seed GCP APIs, creates the versioned GCS Terraform
-#                             state bucket, configures the least-privilege deployer SA,
-#                             and provisions Artifact Registry.
-#   2. `make build-push`   -> Builds & pushes `linux/amd64` backend and frontend images
-#                             via Google Cloud Build.
-#   3. `make policy-check` -> Verifies live GCP Organization Policy (`gcp.resourceLocations`),
-#                             static single-region / fail-closed / deletion-protection rules,
-#                             and `terraform validate` (also runs automatically before `plan`/`deploy`).
-#   4. `make deploy`       -> Applies the full Terraform stack in `infra/`.
-#   5. `make outputs`      -> Prints the deployed HTTPS Load Balancer URL and resource IDs.
+#   1. `make test`            -> Runs the offline automated unittest suite.
+#   2. `make bootstrap`       -> Enables seed GCP APIs, creates the versioned GCS Terraform
+#                                state bucket, configures the least-privilege deployer SA,
+#                                and provisions Artifact Registry.
+#   3. `make build-push`      -> Runs static policy checks + unit tests and builds/pushes
+#                                `linux/amd64` images via Google Cloud Build.
+#   4. `make policy-check`    -> Verifies live GCP Organization Policy (`gcp.resourceLocations`),
+#                                static security/residency/CMEK/WAF/probe rules, and `terraform validate`.
+#   5. `make deploy`          -> Applies the modular Terraform stack in `infra/terraform/`.
+#   6. `make configure-oauth` -> Syncs Google OAuth client credentials from Secret Manager into
+#                                Identity Platform strictly in memory (zero secrets in `.tfstate`).
+#   7. `make outputs`         -> Prints the deployed HTTPS Load Balancer URL and resource IDs.
 # ==============================================================================
 
 .DEFAULT_GOAL := help
@@ -47,6 +49,10 @@ STATE_PREFIX    := $(APP_NAME)/$(ENV)/state
 REPO_NAME       := $(APP_NAME)-repo
 REGISTRY_URL    := $(REGION)-docker.pkg.dev/$(PROJECT_ID)/$(REPO_NAME)
 
+# Secret Manager secret names used by `make configure-oauth` (never stored in `.tfstate`).
+OAUTH_CLIENT_ID_SECRET     ?= google_oauth_client_id
+OAUTH_CLIENT_SECRET_SECRET ?= google_oauth_client_secret
+
 # ==============================================================================
 # 2. Terraform Execution Mode & Least-Privilege Deployer Service Account
 # ==============================================================================
@@ -66,10 +72,11 @@ TF_MODE      ?= $(if $(filter yes,$(HAS_LOCAL_TF)),local,cloudbuild)
 
 # Scoped IAM roles granted to `TF_DEPLOYER_SA` so it can provision the infrastructure defined in `infra/terraform/`.
 # Note: `roles/orgpolicy.policyAdmin` is intentionally NOT granted (Separation of Duties: the deployer
-# can only read effective Organization Policies, never weaken or modify them).
+# holds read-only `roles/orgpolicy.policyViewer` to inspect effective Organization Policies, never modify them).
 TF_DEPLOYER_ROLES := \
 	roles/run.admin \
 	roles/storage.admin \
+	roles/cloudkms.admin \
 	roles/artifactregistry.admin \
 	roles/compute.networkAdmin \
 	roles/compute.loadBalancerAdmin \
@@ -77,6 +84,7 @@ TF_DEPLOYER_ROLES := \
 	roles/dns.admin \
 	roles/iam.serviceAccountAdmin \
 	roles/iam.serviceAccountUser \
+	roles/iam.roleAdmin \
 	roles/resourcemanager.projectIamAdmin \
 	roles/serviceusage.serviceUsageAdmin \
 	roles/serviceusage.apiKeysAdmin \
@@ -86,18 +94,19 @@ TF_DEPLOYER_ROLES := \
 	roles/networkconnectivity.regionalEndpointAdmin \
 	roles/secretmanager.secretAccessor \
 	roles/secretmanager.viewer \
+	roles/orgpolicy.policyViewer \
 	roles/browser \
 	roles/logging.logWriter \
 	roles/logging.configWriter \
 	roles/monitoring.admin
 
-# Prefer the repository virtual environment (`.venv/bin/python`) when running compliance scripts.
-PYTHON       ?= $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || command -v python3)
+# Prefer the repository virtual environment (`.venv/bin/python`) when running compliance/test scripts.
+PYTHON ?= $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || command -v python3)
 
-.PHONY: help check-project check-region-policy check-static-policy policy-check bootstrap ensure-deployer-sa tf-init build-push build-push-local plan deploy outputs destroy fmt validate
+.PHONY: help check-project check-region-policy check-static-policy policy-check test openapi check-openapi bootstrap ensure-deployer-sa tf-init configure-oauth build-push build-push-local plan deploy outputs destroy fmt validate
 
 # ==============================================================================
-# 3. Help & Pre-Flight Validation Gates (`policy-check`)
+# 3. Help, Offline Tests, OpenAPI Contracts & Pre-Flight Policy Gates
 # ==============================================================================
 
 help: ## Show available reproducible build & deployment commands
@@ -114,6 +123,15 @@ help: ## Show available reproducible build & deployment commands
 	@echo ""
 	@echo "Targets:"
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}'
+
+test: ## Run automated offline unittest suite
+	$(PYTHON) -m unittest discover -s tests -v
+
+openapi: ## Export deterministic OpenAPI JSON specs for ingest-api and agent-api
+	$(PYTHON) $(SCRIPTS_DIR)/export_openapi.py
+
+check-openapi: ## Verify committed OpenAPI JSON specs match FastAPI apps without drift
+	$(PYTHON) $(SCRIPTS_DIR)/export_openapi.py --check
 
 # Verifies that `PROJECT_ID` is configured and that the active `gcloud` CLI session can
 # resolve `PROJECT_NUMBER` (catches expired `gcloud auth login` sessions early).
@@ -138,9 +156,9 @@ check-region-policy: ## Verify REGION adheres to live GCP gcp.resourceLocations 
 	@$(PYTHON) $(SCRIPTS_DIR)/check_region_policy.py --project="$(PROJECT_ID)" --region="$(REGION)"
 
 # Gate 2 (Offline Static Code & HCL Policy Check):
-# Scans `src/core/config.py`, `infra/terraform/*.tf`, and optional `infra/terraform/terraform.tfvars` to ensure
-# single-region pinning (never `"global"`), fail-closed Model Armor, and `prod` deletion protection.
-check-static-policy: ## Verify static single-region defaults, fail-closed Model Armor, and prod deletion protection
+# Scans `src/core/config.py`, recursive `infra/terraform/**/*.tf`, and optional `terraform.tfvars`
+# to enforce single-region pinning, secret-free state, CMEK, WAF, firewalls, probes, auth, and SLO alerts.
+check-static-policy: ## Verify static single-region, CMEK, WAF, firewall, auth, and probe policies
 	@echo "==> Verifying static compliance & security policies..."
 	@$(PYTHON) $(SCRIPTS_DIR)/check_static_policies.py
 
@@ -151,7 +169,7 @@ policy-check: check-project check-region-policy check-static-policy ## Run pre-d
 	@echo "==> All compliance & governance pre-deploy policy checks passed."
 
 # ==============================================================================
-# 4. Project Bootstrap & Remote State Initialization
+# 4. Project Bootstrap, Remote State & Out-of-Band OAuth IdP Sync
 # ==============================================================================
 
 # Creates `TF_DEPLOYER_SA` if missing and binds the least-privilege `TF_DEPLOYER_ROLES` above.
@@ -173,7 +191,7 @@ ensure-deployer-sa: check-project ## Create least-privilege Cloud Build deployer
 	@echo "    Deployer service account $(TF_DEPLOYER_SA) configured."
 
 # One-time (and idempotent) project bootstrap before building images or running `make deploy`:
-#   1. Enables seed Google Cloud APIs required by Terraform and Cloud Build.
+#   1. Enables seed Google Cloud APIs required by Terraform, KMS, and Cloud Build.
 #   2. Creates the regional, versioned GCS bucket (`gs://$(TF_STATE_BUCKET)`) with uniform access
 #      and public access prevention for storing remote Terraform state.
 #   3. Configures `TF_DEPLOYER_SA` via `ensure-deployer-sa`.
@@ -183,6 +201,7 @@ bootstrap: check-project ## Enable seed APIs, create GCS Terraform state bucket,
 	@echo "==> Enabling required GCP APIs on project $(PROJECT_ID)..."
 	gcloud services enable \
 		storage.googleapis.com \
+		cloudkms.googleapis.com \
 		artifactregistry.googleapis.com \
 		cloudbuild.googleapis.com \
 		compute.googleapis.com \
@@ -222,15 +241,19 @@ bootstrap: check-project ## Enable seed APIs, create GCS Terraform state bucket,
 			-target=google_artifact_registry_repository.docker_repo \
 			-var="project_id=$(PROJECT_ID)" \
 			-var="region=$(REGION)" \
+			-var="app_name=$(APP_NAME)" \
+			-var="environment=$(ENV)" \
 			-var="image_tag=$(IMAGE_TAG)" \
 			-auto-approve; \
 	else \
-		gcloud builds submit $(TF_DIR) \
+		gcloud builds submit \
 			--project="$(PROJECT_ID)" \
 			--region="$(REGION)" \
 			--service-account="projects/$(PROJECT_ID)/serviceAccounts/$(TF_DEPLOYER_SA)" \
+			--ignore-file=.gcloudignore \
 			--config=$(CLOUDBUILD_DIR)/run-terraform.yaml \
-			--substitutions="_TF_ACTION=apply,_TF_STATE_BUCKET=$(TF_STATE_BUCKET),_STATE_PREFIX=$(STATE_PREFIX),_PROJECT_ID=$(PROJECT_ID),_REGION=$(REGION),_IMAGE_TAG=$(IMAGE_TAG),_TF_TARGET=google_artifact_registry_repository.docker_repo"; \
+			--substitutions="_TF_ACTION=apply,_TF_STATE_BUCKET=$(TF_STATE_BUCKET),_STATE_PREFIX=$(STATE_PREFIX),_PROJECT_ID=$(PROJECT_ID),_REGION=$(REGION),_APP_NAME=$(APP_NAME),_ENVIRONMENT=$(ENV),_IMAGE_TAG=$(IMAGE_TAG),_TF_TARGET=google_artifact_registry_repository.docker_repo" \
+			.; \
 	fi
 
 # Initializes `infra/terraform/` with the remote GCS state backend (`gs://$(TF_STATE_BUCKET)/$(STATE_PREFIX)`).
@@ -240,19 +263,28 @@ tf-init: check-project ## Initialize local Terraform with remote GCS state backe
 		-backend-config="bucket=$(TF_STATE_BUCKET)" \
 		-backend-config="prefix=$(STATE_PREFIX)"
 
+# Reads OAuth credentials from Secret Manager strictly in memory and configures Identity Platform
+# without ever persisting plaintext OAuth secrets inside Terraform `.tfstate`.
+configure-oauth: check-project ## Configure Google OAuth IdP in Identity Platform from Secret Manager in memory
+	@echo "==> Configuring Google OAuth IdP in Identity Platform for $(PROJECT_ID)..."
+	@$(PYTHON) $(SCRIPTS_DIR)/configure_google_idp.py \
+		--project="$(PROJECT_ID)" \
+		--client-id-secret="$(OAUTH_CLIENT_ID_SECRET)" \
+		--client-secret-secret="$(OAUTH_CLIENT_SECRET_SECRET)"
+
 # ==============================================================================
 # 5. Container Image Builds (`build-push` & `build-push-local`)
 # ==============================================================================
 
-# Recommended cloud build path: submits the repository context to Google Cloud Build (`infra/cloudbuild/build-images.yaml`)
-# in `REGION` using `TF_DEPLOYER_SA` to build & push `linux/amd64` `backend` and `frontend` images
-# (tagged with both `$(IMAGE_TAG)` and `latest`) without requiring a local Docker daemon.
-build-push: check-project ## Build & push linux/amd64 backend and frontend images via Google Cloud Build
+# Recommended cloud build path: submits the repository context (via `.gcloudignore`, including
+# `src/`, `tests/`, and `infra/`) to Google Cloud Build (`infra/cloudbuild/build-images.yaml`)
+# to run static policy checks, build images, run unit tests, and push on green.
+build-push: check-project ## Run static/unit checks and build/push linux/amd64 images via Google Cloud Build
 	gcloud builds submit \
 		--project="$(PROJECT_ID)" \
 		--region="$(REGION)" \
 		--service-account="projects/$(PROJECT_ID)/serviceAccounts/$(TF_DEPLOYER_SA)" \
-		--ignore-file=.dockerignore \
+		--ignore-file=.gcloudignore \
 		--config=$(CLOUDBUILD_DIR)/build-images.yaml \
 		--substitutions="_REGION=$(REGION),_REPO_NAME=$(REPO_NAME),_IMAGE_TAG=$(IMAGE_TAG),_LOGS_BUCKET=$(TF_STATE_BUCKET)" \
 		.
@@ -283,57 +315,63 @@ plan: policy-check ## Preview Terraform infrastructure changes
 		terraform -chdir=$(TF_DIR) plan \
 			-var="project_id=$(PROJECT_ID)" \
 			-var="region=$(REGION)" \
+			-var="app_name=$(APP_NAME)" \
+			-var="environment=$(ENV)" \
 			-var="image_tag=$(IMAGE_TAG)"; \
 	else \
-		gcloud builds submit $(TF_DIR) \
+		gcloud builds submit \
 			--project="$(PROJECT_ID)" \
 			--region="$(REGION)" \
 			--service-account="projects/$(PROJECT_ID)/serviceAccounts/$(TF_DEPLOYER_SA)" \
+			--ignore-file=.gcloudignore \
 			--config=$(CLOUDBUILD_DIR)/run-terraform.yaml \
-			--substitutions="_TF_ACTION=plan,_TF_STATE_BUCKET=$(TF_STATE_BUCKET),_STATE_PREFIX=$(STATE_PREFIX),_PROJECT_ID=$(PROJECT_ID),_REGION=$(REGION),_IMAGE_TAG=$(IMAGE_TAG)"; \
+			--substitutions="_TF_ACTION=plan,_TF_STATE_BUCKET=$(TF_STATE_BUCKET),_STATE_PREFIX=$(STATE_PREFIX),_PROJECT_ID=$(PROJECT_ID),_REGION=$(REGION),_APP_NAME=$(APP_NAME),_ENVIRONMENT=$(ENV),_IMAGE_TAG=$(IMAGE_TAG)" \
+			.; \
 	fi
 
-# Runs `policy-check` first, then applies the full Terraform stack (VPC, Private Google Access,
-# Regional PSC, Cloud DLP, Model Armor, Cloud Audit Logs, GCS, Identity Platform, Cloud Run,
-# and the Global External HTTPS Load Balancer).
-deploy: policy-check ## Apply full Terraform stack (GCS, IAM, Identity Platform, Cloud Run services)
+# Runs `policy-check` first, then applies the full modular Terraform stack.
+deploy: policy-check ## Apply full modular Terraform stack (VPC, WAF, CMEK, Cloud Run, SLOs)
 	@if [ "$(TF_MODE)" = "local" ]; then \
 		GOOGLE_OAUTH_ACCESS_TOKEN="$$(gcloud auth print-access-token)" \
 		terraform -chdir=$(TF_DIR) apply \
 			-var="project_id=$(PROJECT_ID)" \
 			-var="region=$(REGION)" \
+			-var="app_name=$(APP_NAME)" \
+			-var="environment=$(ENV)" \
 			-var="image_tag=$(IMAGE_TAG)" \
 			-auto-approve; \
 	else \
-		gcloud builds submit $(TF_DIR) \
+		gcloud builds submit \
 			--project="$(PROJECT_ID)" \
 			--region="$(REGION)" \
 			--service-account="projects/$(PROJECT_ID)/serviceAccounts/$(TF_DEPLOYER_SA)" \
+			--ignore-file=.gcloudignore \
 			--config=$(CLOUDBUILD_DIR)/run-terraform.yaml \
-			--substitutions="_TF_ACTION=apply,_TF_STATE_BUCKET=$(TF_STATE_BUCKET),_STATE_PREFIX=$(STATE_PREFIX),_PROJECT_ID=$(PROJECT_ID),_REGION=$(REGION),_IMAGE_TAG=$(IMAGE_TAG)"; \
+			--substitutions="_TF_ACTION=apply,_TF_STATE_BUCKET=$(TF_STATE_BUCKET),_STATE_PREFIX=$(STATE_PREFIX),_PROJECT_ID=$(PROJECT_ID),_REGION=$(REGION),_APP_NAME=$(APP_NAME),_ENVIRONMENT=$(ENV),_IMAGE_TAG=$(IMAGE_TAG)" \
+			.; \
 	fi
 
-# Prints all Terraform outputs defined in `infra/terraform/outputs.tf` (Load Balancer HTTPS URL, static IP,
-# internal Cloud Run service URIs, GCS bucket name, Model Armor / DLP template IDs, and audit log IDs).
-outputs: check-project ## Print deployed Cloud Run URLs and GCS bucket name
+# Prints all Terraform outputs defined in `infra/terraform/outputs.tf`.
+outputs: check-project ## Print deployed Cloud Run URLs, WAF IDs, CMEK key, and observability outputs
 	@if [ "$(TF_MODE)" = "local" ]; then \
 		GOOGLE_OAUTH_ACCESS_TOKEN="$$(gcloud auth print-access-token)" \
 		terraform -chdir=$(TF_DIR) output; \
 	else \
-		gcloud builds submit $(TF_DIR) \
+		gcloud builds submit \
 			--project="$(PROJECT_ID)" \
 			--region="$(REGION)" \
 			--service-account="projects/$(PROJECT_ID)/serviceAccounts/$(TF_DEPLOYER_SA)" \
+			--ignore-file=.gcloudignore \
 			--config=$(CLOUDBUILD_DIR)/run-terraform.yaml \
-			--substitutions="_TF_ACTION=output,_TF_STATE_BUCKET=$(TF_STATE_BUCKET),_STATE_PREFIX=$(STATE_PREFIX),_PROJECT_ID=$(PROJECT_ID),_REGION=$(REGION),_IMAGE_TAG=$(IMAGE_TAG)"; \
+			--substitutions="_TF_ACTION=output,_TF_STATE_BUCKET=$(TF_STATE_BUCKET),_STATE_PREFIX=$(STATE_PREFIX),_PROJECT_ID=$(PROJECT_ID),_REGION=$(REGION),_APP_NAME=$(APP_NAME),_ENVIRONMENT=$(ENV),_IMAGE_TAG=$(IMAGE_TAG)" \
+			.; \
 	fi
 
-# Formats all `.tf` files in `infra/terraform/` to canonical HCL style.
+# Formats all `.tf` files in `infra/terraform/` recursively to canonical HCL style.
 fmt: ## Format all Terraform files in infra/terraform/
 	terraform -chdir=$(TF_DIR) fmt -recursive
 
-# Validates Terraform HCL syntax and internal references in `infra/terraform/` (initializing providers with
-# `-backend=false` first if `.terraform/` has not been initialized yet).
+# Validates Terraform HCL syntax and internal references in `infra/terraform/`.
 validate: check-project ## Validate Terraform syntax
 	@if [ "$(TF_MODE)" = "local" ]; then \
 		if [ ! -d "$(TF_DIR)/.terraform" ]; then \
@@ -341,12 +379,14 @@ validate: check-project ## Validate Terraform syntax
 		fi; \
 		terraform -chdir=$(TF_DIR) validate; \
 	else \
-		gcloud builds submit $(TF_DIR) \
+		gcloud builds submit \
 			--project="$(PROJECT_ID)" \
 			--region="$(REGION)" \
 			--service-account="projects/$(PROJECT_ID)/serviceAccounts/$(TF_DEPLOYER_SA)" \
+			--ignore-file=.gcloudignore \
 			--config=$(CLOUDBUILD_DIR)/run-terraform.yaml \
-			--substitutions="_TF_ACTION=validate,_TF_STATE_BUCKET=$(TF_STATE_BUCKET),_STATE_PREFIX=$(STATE_PREFIX),_PROJECT_ID=$(PROJECT_ID),_REGION=$(REGION),_IMAGE_TAG=$(IMAGE_TAG)"; \
+			--substitutions="_TF_ACTION=validate,_TF_STATE_BUCKET=$(TF_STATE_BUCKET),_STATE_PREFIX=$(STATE_PREFIX),_PROJECT_ID=$(PROJECT_ID),_REGION=$(REGION),_APP_NAME=$(APP_NAME),_ENVIRONMENT=$(ENV),_IMAGE_TAG=$(IMAGE_TAG)" \
+			.; \
 	fi
 
 # Tears down Terraform-managed infrastructure.
@@ -358,12 +398,16 @@ destroy: check-project ## Tear down Terraform-managed GCP resources
 		terraform -chdir=$(TF_DIR) destroy \
 			-var="project_id=$(PROJECT_ID)" \
 			-var="region=$(REGION)" \
+			-var="app_name=$(APP_NAME)" \
+			-var="environment=$(ENV)" \
 			-var="image_tag=$(IMAGE_TAG)"; \
 	else \
-		gcloud builds submit $(TF_DIR) \
+		gcloud builds submit \
 			--project="$(PROJECT_ID)" \
 			--region="$(REGION)" \
 			--service-account="projects/$(PROJECT_ID)/serviceAccounts/$(TF_DEPLOYER_SA)" \
+			--ignore-file=.gcloudignore \
 			--config=$(CLOUDBUILD_DIR)/run-terraform.yaml \
-			--substitutions="_TF_ACTION=destroy,_TF_STATE_BUCKET=$(TF_STATE_BUCKET),_STATE_PREFIX=$(STATE_PREFIX),_PROJECT_ID=$(PROJECT_ID),_REGION=$(REGION),_IMAGE_TAG=$(IMAGE_TAG)"; \
+			--substitutions="_TF_ACTION=destroy,_TF_STATE_BUCKET=$(TF_STATE_BUCKET),_STATE_PREFIX=$(STATE_PREFIX),_PROJECT_ID=$(PROJECT_ID),_REGION=$(REGION),_APP_NAME=$(APP_NAME),_ENVIRONMENT=$(ENV),_IMAGE_TAG=$(IMAGE_TAG)" \
+			.; \
 	fi

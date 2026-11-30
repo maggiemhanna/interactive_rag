@@ -1,16 +1,9 @@
 # ==============================================================================
-# 1. Required Google Cloud APIs & Project Metadata
+# 1. Required Google Cloud APIs & Project Metadata (Foundation Level 0)
 # ==============================================================================
 
 locals {
-  # Complete set of Google Cloud APIs required across all five architectural layers:
-  # - Layer 1 (Compute, Storage & Auth): Cloud Run, Artifact Registry, Cloud Build, Cloud Storage,
-  #   IAM, Identity Platform (`identitytoolkit`), API Keys, and Secret Manager.
-  # - Layer 2 (Network Security): Compute Engine (VPC/Load Balancer), Cloud DNS, and Network Connectivity (PSC).
-  # - Layer 3 (AI & Security): Vertex AI (`aiplatform`), Cloud Model Armor, and Sensitive Data Protection (`dlp`).
-  # - Layer 4 (Compliance & Audit): Cloud Logging (`logging`).
-  # - Layer 5 (Observability & AI Monitoring): Cloud Monitoring (`monitoring`) and Cloud Trace (`cloudtrace`).
-  required_services = toset([
+  required_services = toset(concat([
     "run.googleapis.com",
     "artifactregistry.googleapis.com",
     "cloudbuild.googleapis.com",
@@ -21,6 +14,7 @@ locals {
     "modelarmor.googleapis.com",
     "dlp.googleapis.com",
     "storage.googleapis.com",
+    "cloudkms.googleapis.com",
     "iam.googleapis.com",
     "identitytoolkit.googleapis.com",
     "apikeys.googleapis.com",
@@ -28,39 +22,40 @@ locals {
     "logging.googleapis.com",
     "monitoring.googleapis.com",
     "cloudtrace.googleapis.com",
-  ])
+  ], var.enable_vpc_sc ? ["accesscontextmanager.googleapis.com"] : []))
 
-  # Base URL for pushing and pulling regional backend and frontend Docker images.
-  artifact_registry_url = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.docker_repo.repository_id}"
+  docker_repo_id        = "${var.app_name}-repo"
+  artifact_registry_url = "${var.region}-docker.pkg.dev/${var.project_id}/${local.docker_repo_id}"
+
+  # Implicit dependency list passed into Level 1 modules so resources wait for API enablement
+  # without requiring noisy module-level `depends_on` blocks.
+  enabled_apis_anchor = [for s in google_project_service.required_apis : s.service]
 }
 
-# Enables each required API on the target project.
-# `disable_on_destroy = false` prevents `terraform destroy` from accidentally deactivating
-# project-wide APIs that could break shared state buckets or Cloud Build pipelines.
+# Enables each required API on the target project when `var.manage_project_singletons = true`.
+# `disable_on_destroy = false` prevents `terraform destroy` from breaking shared infrastructure.
 resource "google_project_service" "required_apis" {
-  for_each           = local.required_services
+  for_each           = var.manage_project_singletons ? local.required_services : toset([])
   project            = var.project_id
   service            = each.value
   disable_on_destroy = false
 }
 
-# Looks up the numeric `project.number` (used to construct globally unique GCS bucket names
-# and deterministic Cloud Run service hostnames).
+# Looks up the numeric `project.number` used for bucket naming, deterministic Cloud Run
+# domains, and VPC-SC numeric project resource selectors.
 data "google_project" "current" {
   project_id = var.project_id
 }
 
 # ==============================================================================
-# 2. Regional Artifact Registry Docker Repository
+# 2. Regional Artifact Registry Docker Repository (Project Singleton)
 # ==============================================================================
 
-# Stores the `backend` and `frontend` container images in `var.region`.
-# Includes an automatic cleanup policy retaining the 10 most recent image versions
-# so repeated CI/CD builds do not accumulate unbounded storage costs.
 resource "google_artifact_registry_repository" "docker_repo" {
+  count         = var.manage_project_singletons ? 1 : 0
   project       = var.project_id
   location      = var.region
-  repository_id = "${var.app_name}-repo"
+  repository_id = local.docker_repo_id
   description   = "Container images for InteractiveRAG (${var.environment})"
   format        = "DOCKER"
 
@@ -73,6 +68,6 @@ resource "google_artifact_registry_repository" "docker_repo" {
   }
 
   depends_on = [
-    google_project_service.required_apis["artifactregistry.googleapis.com"],
+    google_project_service.required_apis,
   ]
 }

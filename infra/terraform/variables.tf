@@ -8,12 +8,8 @@ variable "project_id" {
   default     = "interactive-rag"
 }
 
-# Enforces concrete single-region syntax (e.g., `us-central1`, `europe-west1`) so `"global"`
-# and multi-regions (`"us"`, `"eu"`, `"asia"`) are rejected at `terraform plan` time.
-# Note: Pre-deploy `make check-region-policy` additionally verifies that this region is
-# permitted by the project's effective `constraints/gcp.resourceLocations` Organization Policy.
 variable "region" {
-  description = "Concrete single GCP region for Cloud Run, Artifact Registry, GCS, and Vertex AI (must satisfy project gcp.resourceLocations Organization Policy)."
+  description = "Concrete single GCP region for Cloud Run, Cloud KMS, Artifact Registry, GCS, and Vertex AI (must satisfy project gcp.resourceLocations Organization Policy)."
   type        = string
   default     = "us-central1"
 
@@ -27,14 +23,22 @@ variable "app_name" {
   description = "Prefix used for naming GCP resources."
   type        = string
   default     = "interactive-rag"
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]*$", var.app_name))
+    error_message = "app_name must start with a lowercase letter and contain only lowercase letters, digits, and hyphens."
+  }
 }
 
-# Controls environment naming (`dev`, `staging`, `prod`) and gates Cloud Run
-# `deletion_protection = var.environment == "prod"` in `cloud_run.tf`.
 variable "environment" {
   description = "Deployment environment label (e.g., dev, staging, prod)."
   type        = string
   default     = "prod"
+
+  validation {
+    condition     = can(regex("^[a-z0-9-]+$", var.environment)) && (length(var.app_name) + length(var.environment) <= 24)
+    error_message = "environment must be lowercase alphanumeric/hyphens and length(var.app_name) + length(var.environment) must be <= 24 so service account IDs preserve the full environment suffix."
+  }
 }
 
 variable "image_tag" {
@@ -43,13 +47,16 @@ variable "image_tag" {
   default     = "latest"
 }
 
+variable "manage_project_singletons" {
+  description = "Whether this Terraform state manages project-wide singleton resources (APIs, Artifact Registry, Identity Platform config, Model Armor service agent, project IAM audit config). Set false for secondary environments sharing a GCP project."
+  type        = bool
+  default     = true
+}
+
 # ==============================================================================
 # 2. Cloud Run Per-Service Sizing, Concurrency, Autoscaling & /tmp Cache Quotas
 # ==============================================================================
 
-# Write-heavy ingest service (`ingest-api`: `POST /ingest` + `/health`)
-# Sized with higher memory (`4Gi`) for PyPDF + ChromaDB HNSW segment construction in `/tmp`
-# and low concurrency (`4`) so concurrent PDF uploads do not starve each other on CPU/RAM.
 variable "ingest_cpu" {
   description = "CPU limit for the ingest-api Cloud Run container."
   type        = string
@@ -63,7 +70,7 @@ variable "ingest_memory" {
 }
 
 variable "ingest_concurrency" {
-  description = "Maximum concurrent requests per ingest-api Cloud Run container instance (low concurrency isolates CPU-bound PDF parsing)."
+  description = "Maximum concurrent requests per ingest-api Cloud Run container instance."
   type        = number
   default     = 4
 
@@ -74,7 +81,7 @@ variable "ingest_concurrency" {
 }
 
 variable "ingest_min_instances" {
-  description = "Minimum warm Cloud Run instances for ingest-api (0 enables scale-to-zero when no uploads are active)."
+  description = "Minimum warm Cloud Run instances for ingest-api (0 enables scale-to-zero)."
   type        = number
   default     = 0
 }
@@ -85,16 +92,12 @@ variable "ingest_max_instances" {
   default     = 5
 }
 
-# Interactive read & control-plane service (`agent-api`: `/agent`, `/agent/stream`, `/query`, `/collections`, `/compliance/my-data`)
-# Sized for high-concurrency I/O-bound Vertex AI streaming (`32`) and higher horizontal scale-out (`10`).
 variable "agent_cpu" {
   description = "CPU limit for the agent-api Cloud Run container."
   type        = string
   default     = "2"
 }
 
-# Note: In Cloud Run Gen2, `/tmp` is an in-memory `tmpfs` filesystem that shares
-# this container memory limit when syncing per-user ChromaDB vector stores.
 variable "agent_memory" {
   description = "Memory limit for the agent-api Cloud Run container (shared with warm /tmp tmpfs ChromaDB cache)."
   type        = string
@@ -102,7 +105,7 @@ variable "agent_memory" {
 }
 
 variable "agent_concurrency" {
-  description = "Maximum concurrent requests per agent-api Cloud Run container instance (tuned for I/O-bound SSE streaming, /query, and /collections)."
+  description = "Maximum concurrent requests per agent-api Cloud Run container instance."
   type        = number
   default     = 32
 
@@ -113,7 +116,7 @@ variable "agent_concurrency" {
 }
 
 variable "agent_min_instances" {
-  description = "Minimum warm Cloud Run instances for agent-api (set >= 1 in latency-sensitive prod to eliminate cold starts)."
+  description = "Minimum warm Cloud Run instances for agent-api."
   type        = number
   default     = 0
 }
@@ -124,7 +127,6 @@ variable "agent_max_instances" {
   default     = 10
 }
 
-# Static React SPA + Nginx frontend service (`frontend`)
 variable "frontend_cpu" {
   description = "CPU limit for frontend Nginx Cloud Run container."
   type        = string
@@ -160,7 +162,6 @@ variable "frontend_max_instances" {
   default     = 5
 }
 
-# Ephemeral `/tmp/chroma_db` LRU cache eviction quotas & GCS distributed write-lock settings
 variable "chroma_tmp_max_bytes" {
   description = "Maximum total bytes allowed in /tmp/chroma_db before LRU tenant cache eviction runs (default 512 MiB)."
   type        = number
@@ -184,7 +185,7 @@ variable "chroma_tmp_min_free_bytes" {
 }
 
 variable "chroma_lock_ttl_seconds" {
-  description = "Distributed GCS ChromaDB write-lock lease TTL in seconds before stale-lock recovery is allowed."
+  description = "Distributed GCS ChromaDB write-lock lease TTL in seconds."
   type        = number
   default     = 300
 
@@ -206,9 +207,9 @@ variable "chroma_lock_timeout_seconds" {
 }
 
 variable "archive_uploads_to_gcs" {
-  description = "Archive original uploaded PDF files to gs://<bucket>/users/<uid>/uploads/ during ingestion."
+  description = "Archive original uploaded PDF files to gs://<bucket>/users/<uid>/uploads/ during ingestion (false by default to avoid retaining unredacted PII)."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "bucket_force_destroy" {
@@ -218,7 +219,33 @@ variable "bucket_force_destroy" {
 }
 
 # ==============================================================================
-# 3. Authentication, CORS & Secret Manager References
+# 3. Storage Encryption at Rest (Cloud KMS CMEK)
+# ==============================================================================
+
+variable "kms_key_rotation_days" {
+  description = "Automatic Cloud KMS symmetric encryption key rotation interval in days (default 90 days)."
+  type        = number
+  default     = 90
+
+  validation {
+    condition     = var.kms_key_rotation_days >= 1 && var.kms_key_rotation_days <= 3650 && floor(var.kms_key_rotation_days) == var.kms_key_rotation_days
+    error_message = "kms_key_rotation_days must be an integer between 1 and 3650 days."
+  }
+}
+
+variable "kms_destroy_scheduled_duration_days" {
+  description = "Soft-delete recovery window in days before scheduled Cloud KMS key version destruction (1 to 120 days)."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.kms_destroy_scheduled_duration_days >= 1 && var.kms_destroy_scheduled_duration_days <= 120 && floor(var.kms_destroy_scheduled_duration_days) == var.kms_destroy_scheduled_duration_days
+    error_message = "kms_destroy_scheduled_duration_days must be an integer between 1 and 120 days."
+  }
+}
+
+# ==============================================================================
+# 4. Authentication, CORS & Identity Platform Hardening
 # ==============================================================================
 
 variable "extra_allowed_origins" {
@@ -227,33 +254,59 @@ variable "extra_allowed_origins" {
   default     = ["http://localhost:3000"]
 }
 
-variable "enable_google_oauth" {
-  description = "Enable Google OAuth Sign-In provider in Identity Platform (loads credentials from GCP Secret Manager)."
+variable "enable_email_password_auth" {
+  description = "Enable Email & Password sign-in in Identity Platform and frontend UI (false = Google OIDC only by default)."
   type        = bool
   default     = false
 }
 
-# Stores ONLY the Secret Manager resource names (never the secret values themselves);
-# `auth.tf` fetches the actual OAuth credentials from GCP Secret Manager at apply time.
-variable "google_oauth_client_id_secret_name" {
-  description = "Name of the GCP Secret Manager secret holding the Google OAuth 2.0 Web Client ID."
-  type        = string
-  default     = "google_oauth_client_id"
+variable "disable_user_signup" {
+  description = "Disable client-side user creation in Identity Platform (true blocks both email signup and first-time Google OAuth auto-provisioning)."
+  type        = bool
+  default     = false
 }
 
-variable "google_oauth_client_secret_name" {
-  description = "Name of the GCP Secret Manager secret holding the Google OAuth 2.0 Web Client Secret."
+variable "auth_require_email_verified" {
+  description = "Require email_verified=true claim in Firebase ID tokens (always enforced when auth_allowed_email_domains is non-empty)."
+  type        = bool
+  default     = true
+}
+
+variable "auth_allowed_email_domains" {
+  description = "Optional comma-separated allowlist of verified email domains permitted to access backend APIs (empty = all verified accounts)."
   type        = string
-  default     = "google_oauth_client_secret"
+  default     = ""
+}
+
+variable "auth_require_explicit_role" {
+  description = "Require explicit custom RBAC role claim ('viewer', 'user', or 'admin') on Firebase ID tokens instead of defaulting to 'user'."
+  type        = bool
+  default     = false
+}
+
+variable "auth_blocking_function_before_create_uri" {
+  description = "Optional HTTPS trigger URI for an Identity Platform beforeCreate blocking function."
+  type        = string
+  default     = ""
+}
+
+variable "auth_blocking_function_before_sign_in_uri" {
+  description = "Optional HTTPS trigger URI for an Identity Platform beforeSignIn blocking function."
+  type        = string
+  default     = ""
+}
+
+variable "firebase_web_api_key_override" {
+  description = "Optional Firebase Web API key used when manage_project_singletons = false in secondary environments."
+  type        = string
+  sensitive   = true
+  default     = ""
 }
 
 # ==============================================================================
-# 4. Private VPC Subnets (Direct VPC Egress & Regional Private Service Connect)
+# 5. Private VPC Subnets, Restricted VIP & Flow Logs
 # ==============================================================================
 
-# Cloud Run Direct VPC Egress reserves 2x IP addresses per max_instance_count during revision
-# rollouts and autoscaling spikes. Default `/24` (256 IPs) subnets prevent IP exhaustion when
-# scaling `max_instance_count` beyond 25–30 instances.
 variable "ingest_subnet_cidr" {
   description = "Private CIDR range for the ingest-api Cloud Run Direct VPC Egress subnet (default /24 = 256 IPs; minimum /26)."
   type        = string
@@ -287,8 +340,120 @@ variable "psc_subnet_cidr" {
   }
 }
 
+variable "use_restricted_googleapis_vip" {
+  description = "Route *.googleapis.com to VPC-SC-compatible restricted.googleapis.com (199.36.153.4/30)."
+  type        = bool
+  default     = true
+}
+
+variable "private_googleapis_override_hosts" {
+  description = "Narrow *.googleapis.com hostnames routed via private.googleapis.com (default www.googleapis.com for Firebase x509 cert fetches)."
+  type        = list(string)
+  default     = ["www.googleapis.com"]
+
+  validation {
+    condition = alltrue([
+      for host in var.private_googleapis_override_hosts :
+      can(regex("^[a-z0-9.-]+\\.googleapis\\.com\\.?$", host)) &&
+      !contains(["restricted.googleapis.com", "restricted.googleapis.com.", "private.googleapis.com", "private.googleapis.com."], host)
+    ])
+    error_message = "private_googleapis_override_hosts entries must be specific *.googleapis.com hostnames (excluding restricted/private.googleapis.com)."
+  }
+}
+
+variable "enable_vpc_flow_logs" {
+  description = "Enable VPC Flow Logs across the ingest, agent, and PSC subnets."
+  type        = bool
+  default     = false
+}
+
 # ==============================================================================
-# 5. AI-Specific Security (Model Allowlists, Safety Thresholds & Upload Ceilings)
+# 6. Cloud Armor WAF & VPC Service Controls (VPC-SC)
+# ==============================================================================
+
+variable "cloud_armor_waf_sensitivity" {
+  description = "OWASP CRS v3.3 sensitivity level (1 = minimal false positives for RAG/code payloads, 4 = strictest)."
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = contains([1, 2, 3, 4], var.cloud_armor_waf_sensitivity)
+    error_message = "cloud_armor_waf_sensitivity must be 1, 2, 3, or 4."
+  }
+}
+
+variable "cloud_armor_preview_mode" {
+  description = "Run Cloud Armor WAF rules in preview-only mode (false = active enforcement)."
+  type        = bool
+  default     = false
+}
+
+variable "cloud_armor_rate_limit_requests_per_min" {
+  description = "Per-IP HTTP request rate limit per 60s window for frontend and agent-api WAF policy."
+  type        = number
+  default     = 300
+
+  validation {
+    condition     = var.cloud_armor_rate_limit_requests_per_min >= 10 && floor(var.cloud_armor_rate_limit_requests_per_min) == var.cloud_armor_rate_limit_requests_per_min
+    error_message = "cloud_armor_rate_limit_requests_per_min must be an integer >= 10."
+  }
+}
+
+variable "cloud_armor_ingest_rate_limit_requests_per_min" {
+  description = "Per-IP HTTP request rate limit per 60s window for ingest-api WAF policy."
+  type        = number
+  default     = 120
+
+  validation {
+    condition     = var.cloud_armor_ingest_rate_limit_requests_per_min >= 10 && floor(var.cloud_armor_ingest_rate_limit_requests_per_min) == var.cloud_armor_ingest_rate_limit_requests_per_min
+    error_message = "cloud_armor_ingest_rate_limit_requests_per_min must be an integer >= 10."
+  }
+}
+
+variable "enable_cloud_armor_adaptive_protection" {
+  description = "Enable Cloud Armor Layer-7 Adaptive Protection (false by default; requires Enterprise or Standard alerting opt-in)."
+  type        = bool
+  default     = false
+}
+
+variable "enable_vpc_sc" {
+  description = "Enable a declarative VPC Service Controls service perimeter around this project (requires org-level Access Policy)."
+  type        = bool
+  default     = false
+}
+
+variable "vpc_sc_dry_run_only" {
+  description = "Keep VPC-SC perimeter in dry-run spec mode without blocking live calls until validated in audit logs."
+  type        = bool
+  default     = true
+}
+
+variable "vpc_sc_access_policy_id" {
+  description = "Numeric Access Context Manager Access Policy ID for the GCP organization (required when enable_vpc_sc = true)."
+  type        = string
+  default     = ""
+}
+
+variable "vpc_sc_restricted_services" {
+  description = "List of Google Cloud APIs restricted inside the VPC-SC service perimeter when enable_vpc_sc = true."
+  type        = list(string)
+  default = [
+    "storage.googleapis.com",
+    "aiplatform.googleapis.com",
+    "dlp.googleapis.com",
+    "modelarmor.googleapis.com",
+    "logging.googleapis.com",
+    "monitoring.googleapis.com",
+    "cloudtrace.googleapis.com",
+    "artifactregistry.googleapis.com",
+    "secretmanager.googleapis.com",
+    "cloudkms.googleapis.com",
+    "run.googleapis.com",
+  ]
+}
+
+# ==============================================================================
+# 7. AI-Specific Security (Model Allowlists, Safety Thresholds & Upload Ceilings)
 # ==============================================================================
 
 variable "allowed_llm_models" {
@@ -339,6 +504,12 @@ variable "model_armor_rai_confidence" {
   }
 }
 
+variable "chunk_block_on_rai" {
+  description = "Quarantine retrieved RAG chunks if Model Armor flags Responsible AI categories (default false to avoid false positives on domain PDFs)."
+  type        = bool
+  default     = false
+}
+
 variable "max_upload_mb" {
   description = "Maximum allowed file size (in MiB) per uploaded PDF."
   type        = number
@@ -370,7 +541,7 @@ variable "agent_recursion_limit" {
 }
 
 # ==============================================================================
-# 6. Compliance, Audit Logging & Runtime Policy Enforcement
+# 8. Compliance, Audit Logging & Runtime Policy Enforcement
 # ==============================================================================
 
 variable "audit_log_retention_days" {
@@ -391,7 +562,7 @@ variable "audit_log_bucket_locked" {
 }
 
 variable "lb_log_sample_rate" {
-  description = "Sampling rate (0.0 to 1.0) for External HTTPS Load Balancer HTTP access logs on backend APIs."
+  description = "Sampling rate (0.0 to 1.0) for External HTTPS Load Balancer HTTP access logs on backend services."
   type        = number
   default     = 1.0
 
@@ -441,7 +612,7 @@ variable "max_collections_per_user" {
 }
 
 # ==============================================================================
-# 7. Observability, AI Monitoring & Alerting Thresholds
+# 9. Observability, Alert Notification Channels & Thresholds
 # ==============================================================================
 
 variable "observability_log_retention_days" {
@@ -477,14 +648,84 @@ variable "alert_memory_utilization_threshold" {
   }
 }
 
+variable "alert_notification_emails" {
+  description = "List of email addresses to register as Cloud Monitoring notification channels for alerts."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for addr in var.alert_notification_emails :
+      can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", addr))
+    ])
+    error_message = "Every entry in alert_notification_emails must be a valid email address."
+  }
+}
+
+variable "alert_notification_pubsub_topic" {
+  description = "Optional Pub/Sub topic resource name (projects/<project>/topics/<topic>) for alert notifications."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = trimspace(var.alert_notification_pubsub_topic) == "" || can(regex("^projects/[^/]+/topics/[^/]+$", trimspace(var.alert_notification_pubsub_topic)))
+    error_message = "alert_notification_pubsub_topic must be empty or match projects/<project>/topics/<topic>."
+  }
+}
+
+variable "alert_notification_channel_ids" {
+  description = "Optional list of pre-created Cloud Monitoring notification channel resource names (projects/<project>/notificationChannels/<id>)."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for id in var.alert_notification_channel_ids :
+      can(regex("^projects/[^/]+/notificationChannels/[^/]+$", trimspace(id)))
+    ])
+    error_message = "Every entry in alert_notification_channel_ids must match projects/<project>/notificationChannels/<id>."
+  }
+}
+
 # ==============================================================================
-# 8. Availability Design (Cloud Monitoring Uptime Checks & Declarative SLOs)
+# 10. Availability Design (Hybrid Uptime Checks & Declarative SLOs)
 # ==============================================================================
 
+variable "enable_uptime_checks" {
+  description = "Override synthetic HTTPS uptime checks (null = enabled in prod, disabled in dev/staging for true scale-to-zero)."
+  type        = bool
+  default     = null
+}
+
+variable "uptime_check_services" {
+  description = "Services probed by synthetic HTTPS uptime checks when enabled (default omits ingest_api so 4Gi ingest scales to zero)."
+  type        = list(string)
+  default     = ["frontend", "agent_api"]
+
+  validation {
+    condition = alltrue([
+      for svc in var.uptime_check_services :
+      contains(["frontend", "ingest_api", "agent_api"], svc)
+    ])
+    error_message = "uptime_check_services entries must be drawn from [\"frontend\", \"ingest_api\", \"agent_api\"]."
+  }
+}
+
+variable "uptime_check_selected_regions" {
+  description = "Cloud Monitoring uptime checker locations (empty = all 6 global locations; otherwise >= 3 regions)."
+  type        = list(string)
+  default     = ["USA_OREGON", "USA_IOWA", "USA_VIRGINIA"]
+
+  validation {
+    condition     = length(var.uptime_check_selected_regions) == 0 || length(var.uptime_check_selected_regions) >= 3
+    error_message = "uptime_check_selected_regions must be empty (all 6 global checkers) or specify at least 3 regions (GCP API minimum)."
+  }
+}
+
 variable "uptime_check_period_seconds" {
-  description = "Synthetic HTTPS uptime check probe interval in seconds (60, 300, 600, or 900)."
+  description = "Synthetic HTTPS uptime check probe interval in seconds (60, 300, 600, or 900; default 300s)."
   type        = number
-  default     = 60
+  default     = 300
 
   validation {
     condition     = contains([60, 300, 600, 900], var.uptime_check_period_seconds)
@@ -579,4 +820,3 @@ variable "slo_fast_burn_rate_threshold" {
     error_message = "slo_fast_burn_rate_threshold must be between 1.0 and 100.0."
   }
 }
-

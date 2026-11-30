@@ -1,43 +1,66 @@
-# Copy this file to `infra/terraform.tfvars` (gitignored) and populate values for your GCP project.
+# Copy this file to `infra/terraform/terraform.tfvars` (gitignored) and populate values for your GCP project.
+# Note: Google OAuth IdP client credentials are no longer managed in Terraform state; after `make deploy`,
+# run `make configure-oauth` to sync credentials from Secret Manager into Identity Platform in memory.
 
-project_id  = "interactive-rag"
-region      = "us-central1"
-app_name    = "interactive-rag"
-environment = "prod"
-image_tag   = "latest"
+project_id                = "interactive-rag"
+region                    = "us-central1"
+app_name                  = "interactive-rag"
+environment               = "prod"
+image_tag                 = "latest"
+manage_project_singletons = true
 
 # Cloud Run Per-Service Sizing, Concurrency, Autoscaling & /tmp Cache Quotas
-ingest_cpu                 = "2"
-ingest_memory              = "4Gi"
-ingest_concurrency         = 4
-ingest_min_instances       = 0
-ingest_max_instances       = 5
-agent_cpu                  = "2"
-agent_memory               = "2Gi"
-agent_concurrency          = 32
-agent_min_instances        = 0
-agent_max_instances        = 10
-frontend_cpu               = "1"
-frontend_memory            = "512Mi"
-frontend_concurrency       = 80
-frontend_min_instances     = 0
-frontend_max_instances     = 5
+ingest_cpu                  = "2"
+ingest_memory               = "4Gi"
+ingest_concurrency          = 4
+ingest_min_instances        = 0
+ingest_max_instances        = 5
+agent_cpu                   = "2"
+agent_memory                = "2Gi"
+agent_concurrency           = 32
+agent_min_instances         = 0
+agent_max_instances         = 10
+frontend_cpu                = "1"
+frontend_memory             = "512Mi"
+frontend_concurrency        = 80
+frontend_min_instances      = 0
+frontend_max_instances      = 5
 chroma_tmp_max_bytes        = 536870912
 chroma_tmp_min_free_bytes   = 268435456
 chroma_lock_ttl_seconds     = 300
 chroma_lock_timeout_seconds = 60
-archive_uploads_to_gcs      = true
+archive_uploads_to_gcs      = false
 bucket_force_destroy        = false
 
-# Google OAuth Sign-In (credentials loaded dynamically from GCP Secret Manager)
-enable_google_oauth                = true
-google_oauth_client_id_secret_name = "google_oauth_client_id"
-google_oauth_client_secret_name    = "google_oauth_client_secret"
+# Storage CMEK Encryption (Cloud KMS)
+kms_key_rotation_days               = 90
+kms_destroy_scheduled_duration_days = 30
 
-# VPC Subnets (Direct VPC Egress /24 subnets for ingest-api and agent-api + Regional PSC Endpoints)
-ingest_subnet_cidr = "10.10.1.0/24"
-agent_subnet_cidr  = "10.10.2.0/24"
-psc_subnet_cidr    = "10.10.3.0/28"
+# Authentication & Zero-Trust Access Control
+extra_allowed_origins      = ["http://localhost:3000"]
+enable_email_password_auth = false
+disable_user_signup        = false
+auth_require_email_verified = true
+auth_allowed_email_domains = ""
+auth_require_explicit_role = false
+
+# VPC Subnets, Restricted VIP & Flow Logs
+ingest_subnet_cidr                = "10.10.1.0/24"
+agent_subnet_cidr                 = "10.10.2.0/24"
+psc_subnet_cidr                   = "10.10.3.0/28"
+use_restricted_googleapis_vip     = true
+private_googleapis_override_hosts = ["www.googleapis.com"]
+enable_vpc_flow_logs              = false
+
+# Cloud Armor WAF & Declarative VPC-SC
+cloud_armor_waf_sensitivity                  = 1
+cloud_armor_preview_mode                     = false
+cloud_armor_rate_limit_requests_per_min      = 300
+cloud_armor_ingest_rate_limit_requests_per_min = 120
+enable_cloud_armor_adaptive_protection       = false
+enable_vpc_sc                                = false
+vpc_sc_dry_run_only                          = true
+vpc_sc_access_policy_id                      = ""
 
 # AI-Specific Security (Model Allowlists, Model Armor, Content Safety & Guardrail Ceilings)
 allowed_llm_models         = "gemini-2.5-flash,gemini-2.5-pro,gemini-2.5-flash-lite"
@@ -45,6 +68,7 @@ allowed_embedding_models   = "gemini-embedding-001,text-embedding-004,text-embed
 gemini_safety_threshold    = "BLOCK_LOW_AND_ABOVE"
 model_armor_pi_confidence  = "MEDIUM_AND_ABOVE"
 model_armor_rai_confidence = "MEDIUM_AND_ABOVE"
+chunk_block_on_rai         = false
 max_upload_mb              = 20
 max_files_per_request      = 10
 max_chunks_per_ingest      = 1000
@@ -60,13 +84,20 @@ rate_limit_ingest_per_minute = 10
 rate_limit_query_per_minute  = 30
 max_collections_per_user     = 20
 
-# Observability, AI Monitoring & Alerting Thresholds
+# Observability, AI Monitoring & Alert Notification Channels
 observability_log_retention_days   = 30
 alert_agent_latency_p95_ms         = 15000
 alert_memory_utilization_threshold = 0.85
+alert_notification_emails          = []
+alert_notification_pubsub_topic    = ""
+alert_notification_channel_ids     = []
 
-# Availability Design (Cloud Monitoring Uptime Checks & Declarative SLOs)
-uptime_check_period_seconds    = 60
+# Availability Design (Hybrid Cloud Monitoring Uptime Checks & Declarative SLOs)
+# Leave enable_uptime_checks = null for prod-only synthetic checks; set false for dev/staging scale-to-zero.
+enable_uptime_checks           = null
+uptime_check_services          = ["frontend", "agent_api"]
+uptime_check_selected_regions  = ["USA_OREGON", "USA_IOWA", "USA_VIRGINIA"]
+uptime_check_period_seconds    = 300
 uptime_check_timeout_seconds   = 10
 slo_rolling_period_days        = 28
 slo_agent_availability_goal    = 0.995
@@ -75,4 +106,3 @@ slo_agent_latency_threshold_ms = 15000
 slo_ingest_availability_goal   = 0.995
 slo_frontend_availability_goal = 0.999
 slo_fast_burn_rate_threshold   = 14.4
-

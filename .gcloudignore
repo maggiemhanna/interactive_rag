@@ -1,0 +1,47 @@
+# Git & VCS
+.git
+.gitignore
+
+# Python virtualenvs & caches
+.venv
+venv
+ENV
+env
+__pycache__
+*.py[cod]
+*$py.class
+.pytest_cache
+
+# Secrets & local environment files (keep .env.example for tests & docs)
+.env
+**/.env
+!.env.example
+*.pem
+*service-account*.json
+
+# Local ChromaDB & sample/upload PDF data
+chroma_db/
+data/
+
+# Frontend dependencies & build outputs
+frontend/node_modules
+frontend/dist
+frontend/.vite
+
+# Terraform local caches, state & secret variable overrides
+infra/terraform/.terraform
+**/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+*.tfstate
+*.tfstate.*
+infra/terraform/*.tfvars
+infra/terraform/*.tfvars.json
+!infra/terraform/terraform.tfvars.example
+infra/terraform/crash.log
+
+# OS / IDE metadata
+.DS_Store
+.vscode
+.idea
+*.swp

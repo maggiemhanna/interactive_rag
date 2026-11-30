@@ -14,7 +14,9 @@ window.__ENV__ = {
   FIREBASE_PROJECT_ID: "$(escape_js "${FIREBASE_PROJECT_ID:-}")",
   FIREBASE_APP_ID: "$(escape_js "${FIREBASE_APP_ID:-}")",
   ALLOWED_LLM_MODELS: "$(escape_js "${ALLOWED_LLM_MODELS:-}")",
-  ALLOWED_EMBEDDING_MODELS: "$(escape_js "${ALLOWED_EMBEDDING_MODELS:-}")"
+  ALLOWED_EMBEDDING_MODELS: "$(escape_js "${ALLOWED_EMBEDDING_MODELS:-}")",
+  ENABLE_EMAIL_AUTH: "$(escape_js "${ENABLE_EMAIL_AUTH:-}")",
+  ALLOW_SELF_SIGNUP: "$(escape_js "${ALLOW_SELF_SIGNUP:-}")"
 };
 EOF
 

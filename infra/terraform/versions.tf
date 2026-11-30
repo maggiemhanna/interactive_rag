@@ -3,7 +3,7 @@
 # ==============================================================================
 
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.9.0"
 
   # Remote state is stored in a versioned Google Cloud Storage bucket (`gs://<app>-tfstate-<project_number>`).
   # Bucket and prefix parameters are injected dynamically during `make tf-init` via `-backend-config`
@@ -11,7 +11,7 @@ terraform {
   backend "gcs" {}
 
   required_providers {
-    # Standard GA provider used for Cloud Run, VPC, Load Balancer, Cloud Storage, DLP, Model Armor, and Logging.
+    # Standard GA provider used for Cloud Run, VPC, Load Balancer, Cloud Armor, KMS, GCS, DLP, Model Armor, and Logging.
     google = {
       source  = "hashicorp/google"
       version = "~> 6.0"

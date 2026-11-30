@@ -1,15 +1,5 @@
 # ==============================================================================
-# Google Cloud Run Gen2 Microservices (`ingest-api`, `agent-api`, `frontend`)
-#
-# Shared security & residency properties across all three services:
-# - `location = var.region`: Pinned to a single concrete GCP region.
-# - `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"`: Blocks direct internet
-#   access to `*.run.app` URLs; all external traffic must enter via the HTTPS Load Balancer.
-# - `invoker_iam_disabled = true`: Allows the External HTTPS Load Balancer Serverless NEG
-#   to forward browser requests without Cloud IAM headers, while FastAPI enforces
-#   Firebase / Identity Platform JWT authentication (`Authorization: Bearer <ID_TOKEN>`).
-# - `deletion_protection = var.environment == "prod"`: Prevents accidental service deletion
-#   in production while keeping `dev` / `staging` environments easy to tear down.
+# Cloud Run Module — Gen2 Microservices (`ingest-api`, `agent-api`, `frontend`)
 # ==============================================================================
 
 locals {
@@ -17,37 +7,24 @@ locals {
   agent_service_name    = "${var.app_name}-agent-${var.environment}"
   frontend_service_name = "${var.app_name}-frontend-${var.environment}"
 
-  # Deterministic Cloud Run regional hostname (`<service>-<project_number>.<region>.run.app`).
-  # Computing this upfront avoids circular dependencies between `frontend`, `auth.tf`,
-  # and backend `ALLOWED_ORIGINS` CORS lists during initial Terraform provisioning.
-  frontend_deterministic_domain = "${local.frontend_service_name}-${data.google_project.current.number}.${var.region}.run.app"
-  frontend_deterministic_url    = "https://${local.frontend_deterministic_domain}"
+  frontend_deterministic_url = "https://${var.frontend_deterministic_domain}"
 
-  # Combined CORS allowlist passed to FastAPI (`src/core/config.py`): includes the primary
-  # HTTPS Load Balancer origin (`local.lb_url`), the deterministic frontend URL, and any
-  # custom origins in `var.extra_allowed_origins`.
   allowed_origins_csv = join(
     ",",
-    distinct(concat([local.lb_url, local.frontend_deterministic_url], var.extra_allowed_origins))
+    distinct(concat([var.lb_url, local.frontend_deterministic_url], var.extra_allowed_origins))
   )
 
-  # Backend (`ingest-api` and `agent-api`) shares a single Python Docker image (`Dockerfile.backend`),
-  # selecting its FastAPI entrypoint via the `APP_MODULE` environment variable.
-  backend_image  = "${local.artifact_registry_url}/backend:${var.image_tag}"
-  frontend_image = "${local.artifact_registry_url}/frontend:${var.image_tag}"
+  backend_image  = "${var.artifact_registry_url}/backend:${var.image_tag}"
+  frontend_image = "${var.artifact_registry_url}/frontend:${var.image_tag}"
+
+  audit_log_name     = "interactiverag-audit-${var.environment}"
+  telemetry_log_name = "interactiverag-telemetry-${var.environment}"
 }
 
 # ==============================================================================
 # 1. Dedicated Write-Path Document Ingestion Service (`src/ingest/app.py`)
 # ==============================================================================
 
-# Handles ONLY PDF uploads (`POST /ingest`) and health checks (`GET /health`).
-# - `max_instance_request_concurrency = var.ingest_concurrency` (default `4`):
-#   Prevents CPU-bound PyPDF parsing and Chroma HNSW indexing from starving concurrent requests.
-# - `resources` (`var.ingest_cpu = "2"`, `var.ingest_memory = "4Gi"`): Dedicated
-#   vertical memory headroom for `/tmp` PDF staging and ChromaDB segment writes.
-# - `vpc_access` (`egress = "ALL_TRAFFIC"` -> `ingest-subnet`): Forces 100% of outbound
-#   packets into the zero-internet VPC so untrusted PDFs can never trigger external connections.
 resource "google_cloud_run_v2_service" "ingest_api" {
   name                 = local.ingest_service_name
   location             = var.region
@@ -57,7 +34,7 @@ resource "google_cloud_run_v2_service" "ingest_api" {
   deletion_protection  = var.environment == "prod"
 
   template {
-    service_account                  = google_service_account.backend_sa.email
+    service_account                  = var.backend_sa_email
     execution_environment            = "EXECUTION_ENVIRONMENT_GEN2"
     timeout                          = "300s"
     max_instance_request_concurrency = var.ingest_concurrency
@@ -65,8 +42,9 @@ resource "google_cloud_run_v2_service" "ingest_api" {
     vpc_access {
       egress = "ALL_TRAFFIC"
       network_interfaces {
-        network    = google_compute_network.main.name
-        subnetwork = google_compute_subnetwork.ingest.name
+        network    = var.vpc_name
+        subnetwork = var.ingest_subnet_name
+        tags       = [var.ingest_network_tag]
       }
     }
 
@@ -91,6 +69,30 @@ resource "google_cloud_run_v2_service" "ingest_api" {
         startup_cpu_boost = true
       }
 
+      startup_probe {
+        initial_delay_seconds = 2
+        period_seconds        = 5
+        timeout_seconds       = 3
+        failure_threshold     = 12
+
+        http_get {
+          path = "/health"
+          port = 8080
+        }
+      }
+
+      liveness_probe {
+        initial_delay_seconds = 0
+        period_seconds        = 30
+        timeout_seconds       = 5
+        failure_threshold     = 3
+
+        http_get {
+          path = "/health"
+          port = 8080
+        }
+      }
+
       env {
         name  = "APP_MODULE"
         value = "src.ingest.app:app"
@@ -108,8 +110,24 @@ resource "google_cloud_run_v2_service" "ingest_api" {
         value = var.project_id
       }
       env {
+        name  = "AUTH_CHECK_REVOKED"
+        value = "true"
+      }
+      env {
+        name  = "AUTH_REQUIRE_EMAIL_VERIFIED"
+        value = tostring(var.auth_require_email_verified)
+      }
+      env {
+        name  = "AUTH_ALLOWED_EMAIL_DOMAINS"
+        value = var.auth_allowed_email_domains
+      }
+      env {
+        name  = "AUTH_REQUIRE_EXPLICIT_ROLE"
+        value = tostring(var.auth_require_explicit_role)
+      }
+      env {
         name  = "GCS_BUCKET_NAME"
-        value = google_storage_bucket.chroma_persistence.name
+        value = var.chroma_bucket_name
       }
       env {
         name  = "LOCAL_CHROMA_ROOT"
@@ -149,7 +167,7 @@ resource "google_cloud_run_v2_service" "ingest_api" {
       }
       env {
         name  = "MODEL_ARMOR_TEMPLATE_ID"
-        value = google_model_armor_template.rag_guard.id
+        value = var.model_armor_template_id
       }
       env {
         name  = "MODEL_ARMOR_LOCATION"
@@ -185,7 +203,7 @@ resource "google_cloud_run_v2_service" "ingest_api" {
       }
       env {
         name  = "AUDIT_LOG_NAME"
-        value = "interactiverag-audit"
+        value = local.audit_log_name
       }
       env {
         name  = "AUDIT_CLOUD_LOGGING_ENABLED"
@@ -193,7 +211,7 @@ resource "google_cloud_run_v2_service" "ingest_api" {
       }
       env {
         name  = "TELEMETRY_LOG_NAME"
-        value = "interactiverag-telemetry"
+        value = local.telemetry_log_name
       }
       env {
         name  = "TELEMETRY_CLOUD_LOGGING_ENABLED"
@@ -210,42 +228,18 @@ resource "google_cloud_run_v2_service" "ingest_api" {
     }
   }
 
-  # Ensures IAM bindings, Model Armor templates, and Private Google Access / PSC DNS records
-  # are active before Cloud Run starts serving traffic.
-  depends_on = [
-    google_project_service.required_apis["run.googleapis.com"],
-    google_project_service.required_apis["logging.googleapis.com"],
-    google_project_service.required_apis["monitoring.googleapis.com"],
-    google_project_service.required_apis["cloudtrace.googleapis.com"],
-    google_project_iam_member.backend_vertex_ai_user,
-    google_project_iam_member.backend_model_armor_user,
-    google_project_iam_member.backend_dlp_user,
-    google_project_iam_member.backend_log_writer,
-    google_project_iam_member.backend_metric_writer,
-    google_project_iam_member.backend_trace_agent,
-    google_storage_bucket_iam_member.backend_chroma_bucket_object_user,
-    google_model_armor_template.rag_guard,
-    google_compute_route.private_googleapis,
-    google_dns_record_set.private_googleapis_a,
-    google_dns_record_set.googleapis_wildcard_cname,
-    google_network_connectivity_regional_endpoint.modelarmor_psc,
-    google_dns_record_set.modelarmor_rep_a,
-  ]
+  lifecycle {
+    precondition {
+      condition     = length(var.apis_enabled) >= 0
+      error_message = "Root API enablement anchor check."
+    }
+  }
 }
 
 # ==============================================================================
 # 2. Interactive Read & Control-Plane Service (`src/agent/app.py`)
 # ==============================================================================
 
-# Mounts `src.agent` (`POST /agent`, `POST /agent/stream`), `src.query` (`POST /query`),
-# and `src.manage` (`GET`/`DELETE /collections`, `GET`/`DELETE /compliance/my-data`).
-# - `max_instance_request_concurrency = var.agent_concurrency` (default `32`):
-#   High concurrency for I/O-bound Vertex AI streaming, similarity search, and collection management.
-# - `session_affinity = true`: Routes multi-turn chat, search, and collection requests from the
-#   same browser session to the same warm Cloud Run instance so `MEMORY_SAVER` checkpoints,
-#   `_QUERY_RATE_LIMITER`, and synced `/tmp/chroma_db/{uid}` caches remain warm across turns.
-# - `vpc_access` (`egress = "ALL_TRAFFIC"` -> `agent-subnet`): Isolates interactive read/agent
-#   traffic in its own private `/24` subnet separate from `ingest-subnet`.
 resource "google_cloud_run_v2_service" "agent_api" {
   name                 = local.agent_service_name
   location             = var.region
@@ -255,7 +249,7 @@ resource "google_cloud_run_v2_service" "agent_api" {
   deletion_protection  = var.environment == "prod"
 
   template {
-    service_account                  = google_service_account.backend_sa.email
+    service_account                  = var.backend_sa_email
     execution_environment            = "EXECUTION_ENVIRONMENT_GEN2"
     timeout                          = "300s"
     session_affinity                 = true
@@ -264,8 +258,9 @@ resource "google_cloud_run_v2_service" "agent_api" {
     vpc_access {
       egress = "ALL_TRAFFIC"
       network_interfaces {
-        network    = google_compute_network.main.name
-        subnetwork = google_compute_subnetwork.agent.name
+        network    = var.vpc_name
+        subnetwork = var.agent_subnet_name
+        tags       = [var.agent_network_tag]
       }
     }
 
@@ -290,6 +285,30 @@ resource "google_cloud_run_v2_service" "agent_api" {
         startup_cpu_boost = true
       }
 
+      startup_probe {
+        initial_delay_seconds = 2
+        period_seconds        = 5
+        timeout_seconds       = 3
+        failure_threshold     = 12
+
+        http_get {
+          path = "/health"
+          port = 8080
+        }
+      }
+
+      liveness_probe {
+        initial_delay_seconds = 0
+        period_seconds        = 30
+        timeout_seconds       = 5
+        failure_threshold     = 3
+
+        http_get {
+          path = "/health"
+          port = 8080
+        }
+      }
+
       env {
         name  = "APP_MODULE"
         value = "src.agent.app:app"
@@ -307,8 +326,24 @@ resource "google_cloud_run_v2_service" "agent_api" {
         value = var.project_id
       }
       env {
+        name  = "AUTH_CHECK_REVOKED"
+        value = "true"
+      }
+      env {
+        name  = "AUTH_REQUIRE_EMAIL_VERIFIED"
+        value = tostring(var.auth_require_email_verified)
+      }
+      env {
+        name  = "AUTH_ALLOWED_EMAIL_DOMAINS"
+        value = var.auth_allowed_email_domains
+      }
+      env {
+        name  = "AUTH_REQUIRE_EXPLICIT_ROLE"
+        value = tostring(var.auth_require_explicit_role)
+      }
+      env {
         name  = "GCS_BUCKET_NAME"
-        value = google_storage_bucket.chroma_persistence.name
+        value = var.chroma_bucket_name
       }
       env {
         name  = "LOCAL_CHROMA_ROOT"
@@ -344,7 +379,7 @@ resource "google_cloud_run_v2_service" "agent_api" {
       }
       env {
         name  = "MODEL_ARMOR_TEMPLATE_ID"
-        value = google_model_armor_template.rag_guard.id
+        value = var.model_armor_template_id
       }
       env {
         name  = "MODEL_ARMOR_LOCATION"
@@ -353,6 +388,10 @@ resource "google_cloud_run_v2_service" "agent_api" {
       env {
         name  = "MODEL_ARMOR_FAIL_CLOSED"
         value = tostring(var.model_armor_fail_closed)
+      }
+      env {
+        name  = "CHUNK_BLOCK_ON_RAI"
+        value = tostring(var.chunk_block_on_rai)
       }
       env {
         name  = "GEMINI_SAFETY_THRESHOLD"
@@ -384,7 +423,7 @@ resource "google_cloud_run_v2_service" "agent_api" {
       }
       env {
         name  = "AUDIT_LOG_NAME"
-        value = "interactiverag-audit"
+        value = local.audit_log_name
       }
       env {
         name  = "AUDIT_CLOUD_LOGGING_ENABLED"
@@ -392,7 +431,7 @@ resource "google_cloud_run_v2_service" "agent_api" {
       }
       env {
         name  = "TELEMETRY_LOG_NAME"
-        value = "interactiverag-telemetry"
+        value = local.telemetry_log_name
       }
       env {
         name  = "TELEMETRY_CLOUD_LOGGING_ENABLED"
@@ -409,37 +448,18 @@ resource "google_cloud_run_v2_service" "agent_api" {
     }
   }
 
-  depends_on = [
-    google_project_service.required_apis["run.googleapis.com"],
-    google_project_service.required_apis["logging.googleapis.com"],
-    google_project_service.required_apis["monitoring.googleapis.com"],
-    google_project_service.required_apis["cloudtrace.googleapis.com"],
-    google_project_iam_member.backend_vertex_ai_user,
-    google_project_iam_member.backend_model_armor_user,
-    google_project_iam_member.backend_dlp_user,
-    google_project_iam_member.backend_log_writer,
-    google_project_iam_member.backend_metric_writer,
-    google_project_iam_member.backend_trace_agent,
-    google_storage_bucket_iam_member.backend_chroma_bucket_object_user,
-    google_model_armor_template.rag_guard,
-    google_compute_route.private_googleapis,
-    google_dns_record_set.private_googleapis_a,
-    google_dns_record_set.googleapis_wildcard_cname,
-    google_network_connectivity_regional_endpoint.modelarmor_psc,
-    google_dns_record_set.modelarmor_rep_a,
-  ]
+  lifecycle {
+    precondition {
+      condition     = length(var.apis_enabled) >= 0
+      error_message = "Root API enablement anchor check."
+    }
+  }
 }
 
 # ==============================================================================
-# 3. React SPA + Nginx Frontend Service (`docker/Dockerfile.frontend`)
+# 3. React SPA + Nginx Frontend Service (`infra/docker/Dockerfile.frontend`)
 # ==============================================================================
 
-# Serves static React assets and generates `/usr/share/nginx/html/env-config.js` at container
-# startup (`docker/entrypoint-frontend.sh`) from the environment variables below:
-# - `INGESTION_API_URL` & `AGENT_API_URL`: Same-origin relative paths (`/api/ingest` and
-#   `/api/agent`) routed by the External HTTPS Load Balancer (`load_balancer.tf`).
-# - `FIREBASE_API_KEY`: Auto-populated directly from `google_identity_platform_config.auth`
-#   (`auth.tf`) after Identity Platform is provisioned.
 resource "google_cloud_run_v2_service" "frontend" {
   name                 = local.frontend_service_name
   location             = var.region
@@ -449,7 +469,7 @@ resource "google_cloud_run_v2_service" "frontend" {
   deletion_protection  = var.environment == "prod"
 
   template {
-    service_account                  = google_service_account.frontend_sa.email
+    service_account                  = var.frontend_sa_email
     execution_environment            = "EXECUTION_ENVIRONMENT_GEN2"
     timeout                          = "60s"
     max_instance_request_concurrency = var.frontend_concurrency
@@ -475,6 +495,30 @@ resource "google_cloud_run_v2_service" "frontend" {
         startup_cpu_boost = true
       }
 
+      startup_probe {
+        initial_delay_seconds = 0
+        period_seconds        = 3
+        timeout_seconds       = 2
+        failure_threshold     = 10
+
+        http_get {
+          path = "/healthz"
+          port = 8080
+        }
+      }
+
+      liveness_probe {
+        initial_delay_seconds = 0
+        period_seconds        = 30
+        timeout_seconds       = 3
+        failure_threshold     = 3
+
+        http_get {
+          path = "/healthz"
+          port = 8080
+        }
+      }
+
       env {
         name  = "INGESTION_API_URL"
         value = "/api/ingest"
@@ -485,7 +529,7 @@ resource "google_cloud_run_v2_service" "frontend" {
       }
       env {
         name  = "FIREBASE_API_KEY"
-        value = try(google_identity_platform_config.auth.client[0].api_key, "")
+        value = var.firebase_web_api_key
       }
       env {
         name  = "FIREBASE_AUTH_DOMAIN"
@@ -503,12 +547,21 @@ resource "google_cloud_run_v2_service" "frontend" {
         name  = "ALLOWED_EMBEDDING_MODELS"
         value = var.allowed_embedding_models
       }
+      env {
+        name  = "ENABLE_EMAIL_AUTH"
+        value = tostring(var.enable_email_password_auth)
+      }
+      env {
+        name  = "ALLOW_SELF_SIGNUP"
+        value = tostring(!var.disable_user_signup)
+      }
     }
   }
 
-  depends_on = [
-    google_project_service.required_apis["run.googleapis.com"],
-    google_identity_platform_config.auth,
-  ]
+  lifecycle {
+    precondition {
+      condition     = length(var.apis_enabled) >= 0
+      error_message = "Root API enablement anchor check."
+    }
+  }
 }
-

@@ -1,6 +1,31 @@
 steps:
+  # Gate 1: Offline static policy verifier over src/core/config.py and infra/terraform/**/*.tf
+  - id: static-policy-check
+    name: python:3.12-slim
+    waitFor: ['-']
+    entrypoint: python3
+    args:
+      - infra/scripts/check_static_policies.py
+
+  # Gate 2: Live GCP Organization Policy check (runs on plan/apply when no -target override is set)
+  - id: region-policy-check
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    waitFor: ['-']
+    entrypoint: sh
+    args:
+      - -euc
+      - |
+        if [ "${_TF_ACTION}" = "plan" ] || [ "${_TF_ACTION}" = "apply" ]; then
+          if [ -z "${_TF_TARGET}" ]; then
+            python3 infra/scripts/check_region_policy.py --project="${_PROJECT_ID}" --region="${_REGION}"
+          fi
+        fi
+
+  # Step 3: Modular Terraform lifecycle in infra/terraform/
   - id: terraform
-    name: hashicorp/terraform:1.9.8
+    name: hashicorp/terraform:1.11.4
+    waitFor: ['static-policy-check', 'region-policy-check']
+    dir: infra/terraform
     entrypoint: sh
     args:
       - -euc
@@ -9,7 +34,7 @@ steps:
           -backend-config="bucket=${_TF_STATE_BUCKET}" \
           -backend-config="prefix=${_STATE_PREFIX}"
 
-        VAR_ARGS="-var=project_id=${_PROJECT_ID} -var=region=${_REGION} -var=image_tag=${_IMAGE_TAG}"
+        VAR_ARGS="-var=project_id=${_PROJECT_ID} -var=region=${_REGION} -var=app_name=${_APP_NAME} -var=environment=${_ENVIRONMENT} -var=image_tag=${_IMAGE_TAG}"
         TARGET_ARG=""
         if [ -n "${_TF_TARGET}" ]; then
           TARGET_ARG="-target=${_TF_TARGET}"
@@ -18,11 +43,8 @@ steps:
         case "${_TF_ACTION}" in
           plan|apply)
             if [ -z "$${TARGET_ARG}" ]; then
-              if ! terraform state list 2>/dev/null | grep -q '^google_identity_platform_config\.auth$$'; then
-                terraform import -input=false $${VAR_ARGS} google_identity_platform_config.auth "projects/${_PROJECT_ID}/config" || true
-              fi
-              if ! terraform state list 2>/dev/null | grep -q '^google_identity_platform_default_supported_idp_config\.google_sign_in\[0\]$$'; then
-                terraform import -input=false $${VAR_ARGS} 'google_identity_platform_default_supported_idp_config.google_sign_in[0]' "projects/${_PROJECT_ID}/defaultSupportedIdpConfigs/google.com" || true
+              if ! terraform state list 2>/dev/null | grep -Eq '^(module\.auth\.)?google_identity_platform_config\.auth(\[0\])?$$'; then
+                terraform import -input=false $${VAR_ARGS} 'module.auth.google_identity_platform_config.auth[0]' "projects/${_PROJECT_ID}/config" || true
               fi
             fi
             if [ "${_TF_ACTION}" = "plan" ]; then
@@ -52,6 +74,8 @@ substitutions:
   _STATE_PREFIX: interactive-rag/prod/state
   _PROJECT_ID: interactive-rag
   _REGION: us-central1
+  _APP_NAME: interactive-rag
+  _ENVIRONMENT: prod
   _IMAGE_TAG: latest
   _TF_TARGET: ""
 
