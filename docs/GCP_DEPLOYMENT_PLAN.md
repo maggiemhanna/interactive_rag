@@ -1,208 +1,231 @@
-# Cloud Deployment & Multi-Tenant Persistence Plan (Cloud Run, Identity Platform, Cloud Storage & Terraform)
+# Cloud Deployment & Multi-Tenant Persistence Plan (Cloud Run, 10-Module Terraform, Identity Platform & CMEK Storage)
 
 This document outlines the architecture and implementation plan for the first foundational layer of **InteractiveRAG**: **Cloud Deployment & Multi-Tenant Persistence**.
 
-It transforms the application from a single-user local prototype into a serverless, multi-tenant cloud platform on **Google Cloud Platform (GCP)** where multiple users can sign in, upload documents, manage vector collections, and chat with an AI agent simultaneously without ever seeing or affecting another user's data. It is organized around four pillars:
+It transforms the application from a single-user local prototype into a serverless, multi-tenant cloud platform on **Google Cloud Platform (GCP)** where multiple users can sign in, upload documents, manage vector collections, and chat with an AI agent simultaneously without ever seeing or affecting another user's data.
 
-1. **Serverless Microservice Architecture** — Packages and runs the React web interface, the Document Ingestion service, and the Agentic RAG service as independent, auto-scaling containers on **Google Cloud Run** that can scale down to zero when idle to minimize cost.
-2. **Zero-Trust User Authentication** — Requires every user to sign in through **Google Cloud Identity Platform (Firebase Authentication)** using Google Sign-In or Email & Password. Every backend request is cryptographically verified so user identity is always determined by a trusted authentication token, never by client-supplied parameters.
-3. **Multi-Tenant Data & Memory Isolation** — Gives each authenticated user an isolated workspace for their uploaded PDFs, vector database collections, and multi-turn conversation history. Two users can create collections or chat sessions with identical names without any overlap or cross-account visibility.
-4. **Durable Cloud Storage Synchronization** — Combines the speed of local in-memory vector search with the durability of **Google Cloud Storage**. Each user's vector database is synchronized on demand between Cloud Storage and fast container memory using distributed locking and version tracking so data survives container restarts and stays consistent across services.
+---
+
+## 📑 Outline
+
+- [1. Target Architecture (Before vs. After)](#1-target-architecture-before-vs-after)
+- [2. Scope Boundaries (What We Implement vs. Exclude)](#2-scope-boundaries-what-we-implement-vs-exclude)
+- [3. Key Design Decisions (In Plain English)](#3-key-design-decisions-in-plain-english)
+  - [3.1 Fast In-Memory Vector Search Synchronized with CMEK-Encrypted Cloud Storage](#31-fast-in-memory-vector-search-synchronized-with-cmek-encrypted-cloud-storage)
+  - [3.2 Zero-Trust Authentication, Revocation, RBAC & Secret-Free OAuth Binding](#32-zero-trust-authentication-revocation-rbac--secret-free-oauth-binding)
+  - [3.3 Build-Once Frontend with Runtime Cloud Configuration](#33-build-once-frontend-with-runtime-cloud-configuration)
+  - [3.4 10-Module Acyclic Terraform DAG & Zero-Downtime State Migrations](#34-10-module-acyclic-terraform-dag--zero-downtime-state-migrations)
+- [4. End-to-End Architecture Overview Diagram](#4-end-to-end-architecture-overview-diagram)
+- [5. Step-by-Step Implementation Phases](#5-step-by-step-implementation-phases)
+  - [Phase 1: Containerization, CI Gates & 10-Module Terraform IaC (`infra/` & `Makefile`)](#phase-1-containerization-ci-gates--10-module-terraform-iac-infra--makefile)
+  - [Phase 2: Backend Authentication, Revocation & RBAC (`src/core/auth.py` & `src/core/config.py`)](#phase-2-backend-authentication-revocation--rbac-srccoreauthpy--srccoreconfigpy)
+  - [Phase 3: Per-User CMEK Cloud Storage ↔ ChromaDB Persistence (`src/core/storage/` & `src/manage/`)](#phase-3-per-user-cmek-cloud-storage--chromadb-persistence-srccorestorage--srcmanage)
+  - [Phase 4: Multi-Tenant Backend Hardening (`src/ingest/`, `src/query/`, `src/agent/`, `src/core/`)](#phase-4-multi-tenant-backend-hardening-srcingest-srcquery-srcagent-srccore)
+  - [Phase 5: Frontend Authentication & Runtime Configuration (`frontend/`)](#phase-5-frontend-authentication--runtime-configuration-frontend)
+- [6. Deployment & Multi-Tenant Verification Playbook](#6-deployment--multi-tenant-verification-playbook)
+
+---
+
+It is organized around four pillars:
+
+1. **Serverless Microservice Architecture** — Packages and runs the React web interface (`frontend`), the Document Ingestion service (`ingest-api`), and the Agentic RAG service (`agent-api`) as independent, auto-scaling Gen2 containers on **Google Cloud Run** with explicit HTTP `startup_probe` and `liveness_probe` checks and scale-to-zero support.
+2. **Zero-Trust User Authentication & RBAC** — Defaults to **Google Sign-In (OAuth 2.0 / OIDC)** via **Google Cloud Identity Platform** (`enable_email_password_auth = false`), disables anonymous/phone auth, syncs OAuth client credentials strictly in memory (`make configure-oauth`, zero secrets in `.tfstate`), verifies RS256 ID tokens with `check_revoked=True`, enforces `email_verified`, optional email-domain allowlists, and RBAC (`viewer`, `user`, `admin`), and derives tenant identity strictly from verified token claims.
+3. **Multi-Tenant Data & Memory Isolation** — Gives each authenticated user an isolated workspace for their vector database collections (`users/{uid}/chroma_db/`) and multi-turn conversation history (`{uid}:{thread_id}`), while keeping raw unredacted PDF archiving off by default (`ARCHIVE_UPLOADS_TO_GCS=false`).
+4. **Durable CMEK-Encrypted Cloud Storage Synchronization** — Combines fast in-memory `/tmp` vector search with regional **Cloud KMS CMEK**-encrypted **Google Cloud Storage** (`90`-day key rotation), synchronized on demand via `version.json`, incremental MD5 delta uploads, and atomic distributed write locks (`if_generation_match=0`).
 
 ---
 
 ## 1. Target Architecture (Before vs. After)
 
 ### Before
-- **Single-User Local Execution:** The frontend and backend services ran only on a developer's machine with local configuration files and manual startup commands.
-- **No Authentication:** Backend APIs accepted anonymous requests without verifying who was calling them.
-- **Shared Storage & Memory:** All uploaded documents, vector collections, and chat histories were stored in a single shared folder and shared memory space, meaning any user could read, overwrite, or delete another user's collections.
-- **Ephemeral Container State:** Running a local embedded vector database directly inside a stateless cloud container would lose all indexed documents whenever containers scaled down or restarted.
+- **Single-User Local Execution & Unauthenticated APIs:** Services ran locally with anonymous access, shared disk folders, and ephemeral in-memory state.
+- **Flat Terraform & Secret-in-State Risk:** All GCP resources lived in flat root `.tf` files, OAuth client secrets were read into `.tfstate`, Cloud Storage used default Google-managed keys without Cloud KMS CMEK, Cloud Run lacked explicit Terraform HTTP probes, and Cloud Build pipelines did not run policy checks or unit tests.
 
 ### After
-- **Serverless Cloud Deployment:** Three dedicated Cloud Run services (Frontend, Ingestion API, and Agent API) are provisioned reproducibly through Infrastructure as Code (Terraform) and automated container builds, with runtime configuration injected automatically at startup.
-- **Verified Identity on Every Request:** Users sign in through the web interface to obtain a short-lived authentication token. Backend services verify this token on every API call before performing any work.
-- **Strict Per-User Isolation:** Every user's vector collections, uploaded PDF archives, temporary processing folders, and conversation threads are separated into isolated per-user namespaces derived strictly from their verified account ID.
-- **Durable, Coherent Vector Persistence:** User vector databases are stored durably in a private, versioned Cloud Storage bucket and synchronized into fast in-memory container storage on demand, protected by per-user distributed locks and version checks so changes made in the Ingestion service are immediately visible to the Agent service.
+- **10-Module Acyclic Terraform Stack & Policy-Gated CI:** Infrastructure is organized into 10 modular Terraform child modules (`infra/terraform/modules/*`) across 6 acyclic dependency levels with zero-downtime `migrations.tf` state moves. Cloud Build (`build-images.yaml`, `run-terraform.yaml`) enforces `check_static_policies.py`, `check_region_policy.py`, and `python3 -m unittest discover -s tests -v` before pushing images or applying infrastructure.
+- **Hardened Zero-Trust Identity & Secret-Free State:** Google OIDC defaults with `AUTH_CHECK_REVOKED=true`, `email_verified`, domain allowlists, RBAC (`viewer`/`user`/`admin`), least-privilege custom IAM role `backend_identity_operator`, and out-of-band `make configure-oauth` (`configure_google_idp.py`) with zero OAuth secrets in `.tfstate`.
+- **CMEK-Encrypted, Coherent Multi-Tenant Persistence:** User vector databases live in a regional Cloud KMS CMEK-encrypted Cloud Storage bucket (`90`-day key rotation, `ARCHIVE_UPLOADS_TO_GCS=false` default) and sync into `/tmp` under distributed locks and incremental MD5 deltas, while all three Cloud Run services run explicit HTTP `startup_probe` and `liveness_probe` checks.
 
 ---
 
 ## 2. Scope Boundaries (What We Implement vs. Exclude)
 
-To keep the deployment and persistence architecture cost-effective, fast, and reliable for serverless workloads, the table below summarizes what is implemented in this plan and what is intentionally left out of scope.
+To keep the deployment and persistence architecture cost-effective, fast, and reliable for serverless workloads, the table below summarizes what is implemented and what is intentionally excluded.
 
 | Architecture Pillar | In Scope (Implemented) | Out of Scope (Intentionally Excluded) |
 | :--- | :--- | :--- |
-| **1. Serverless Cloud Infrastructure** | • Three auto-scaling **Cloud Run** services (`frontend`, `ingestion-api`, `agent-api`) with scale-to-zero support<br>• Reproducible **Terraform** modules for APIs, IAM service accounts, Artifact Registry, Cloud Storage, Identity Platform, and Cloud Run<br>• Single-pass runtime frontend configuration injected at container startup | • Always-on Kubernetes clusters (GKE) or dedicated virtual machines |
-| **2. Authentication & Identity** | • **Google Cloud Identity Platform (Firebase Auth)** supporting Email/Password and Google OAuth Sign-In<br>• Mandatory bearer token verification on all collection, ingestion, query, and agent endpoints<br>• Local development authentication bypass strictly blocked when running in Cloud Run | • Custom username/password database management inside the application |
-| **3. Multi-Tenant Isolation** | • Per-user storage prefixes in Cloud Storage and isolated per-user local cache directories<br>• Per-user namespacing of in-memory conversation threads so chat history never leaks across accounts<br>• Blocking arbitrary server-filesystem file path reads in cloud deployments | • Cross-user shared collections or team workspaces |
-| **4. Vector Database Persistence** | • Per-user **ChromaDB** snapshots synchronized between versioned **Cloud Storage** and in-memory container storage<br>• Distributed per-user write locks (with stale-lock recovery) and lightweight version markers for cross-service cache coherence<br>• Automatic least-recently-used (LRU) local cache eviction when container memory fills up | • Always-on managed relational/vector database clusters (such as Cloud SQL or Vertex AI Vector Search endpoints) that incur continuous hourly charges when idle<br>• Mounting Cloud Storage directly via GCS FUSE for live SQLite writes (which risks database corruption due to lack of file-locking support) |
+| **1. Serverless Cloud Infrastructure** | • Three auto-scaling **Cloud Run Gen2** services (`frontend`, `ingest-api`, `agent-api`) with explicit HTTP `startup_probe` / `liveness_probe` checks and scale-to-zero support<br>• **10-module acyclic Terraform DAG** + `migrations.tf` state preservation + Cloud Build CI gates (`build-images.yaml`, `run-terraform.yaml`)<br>• Single-pass runtime frontend configuration (`/env-config.js`) injected at container startup | • Always-on Kubernetes clusters (GKE) or dedicated virtual machines |
+| **2. Authentication & Identity** | • **Google Cloud Identity Platform** defaulting to Google OIDC (`enable_email_password_auth = false`, anonymous/phone disabled)<br>• Out-of-band `configure_google_idp.py` OAuth binding (zero secrets in `.tfstate`)<br>• Mandatory `HTTPBearer` (`FirebaseBearerAuth`) verification with `check_revoked=True`, `email_verified`, domain allowlists, RBAC (`viewer`/`user`/`admin`), and `AUTH_DISABLED` blocked in Cloud Run | • Custom username/password database management inside the application |
+| **3. Multi-Tenant Isolation** | • Per-user storage prefixes (`users/{uid}/`) and isolated `/tmp` directories<br>• Per-user `{uid}:{thread_id}` conversation memory namespacing<br>• Blocking server-filesystem `pdf_paths` in Cloud Run + `ARCHIVE_UPLOADS_TO_GCS=false` default | • Cross-user shared collections or team workspaces |
+| **4. Vector Database Persistence** | • Per-user **ChromaDB** snapshots synchronized between **Cloud KMS CMEK**-encrypted **Cloud Storage** (`90`-day rotation) and `/tmp` RAM disk<br>• Distributed write locks (`if_generation_match=0`, `300s` stale-lock TTL), `version.json`, incremental MD5 delta sync, and LRU `/tmp` eviction | • Always-on managed vector database clusters (Cloud SQL / Vertex AI Vector Search endpoints) incurring continuous hourly idle fees<br>• Direct GCS FUSE mounting for live SQLite writes |
 
 ---
 
 ## 3. Key Design Decisions (In Plain English)
 
-### 3.1 Fast In-Memory Vector Search Synchronized with Cloud Storage
-- **Why Not Run SQLite Directly Over a Cloud Storage Mount:** ChromaDB stores its metadata in SQLite and its vector index in memory-mapped files. Object storage systems like Google Cloud Storage do not support the low-level file locks that SQLite requires. Running SQLite directly over a network storage mount across two separate microservices (Ingestion and Agent) can cause locked database errors, corrupted indexes, and stale reads.
-- **On-Demand Per-User Synchronization:** Instead, each user's vector database is stored under a dedicated prefix in a private Cloud Storage bucket. When a user uploads documents or asks a question:
-  1. The service checks a lightweight version file in Cloud Storage to see if the container's local in-memory copy is already up to date.
-  2. For **read operations** (listing collections, searching, or chatting), if a newer version exists in Cloud Storage, the service refreshes its local copy in fast container memory (`/tmp`) before running the query.
-  3. For **write operations** (ingesting PDFs or deleting a collection), the service acquires an atomic per-user lock in Cloud Storage, pulls the latest snapshot, performs the update at local memory speed, uploads only the changed files along with a new version marker, and releases the lock.
-  4. When container memory runs low, an automatic cache-eviction routine removes the least-recently-used inactive user folders from local memory while their data remains safely stored in Cloud Storage.
+### 3.1 Fast In-Memory Vector Search Synchronized with CMEK-Encrypted Cloud Storage
+- **Why Not Run SQLite Directly Over a Cloud Storage Mount:** ChromaDB stores metadata in SQLite and vector indexes in memory-mapped files, which require byte-range file locking that Cloud Storage object buckets do not provide.
+- **On-Demand Per-User Synchronization & Regional CMEK:** Each user's vector database lives under `users/{uid}/chroma_db/` in a private regional GCS bucket encrypted by a dedicated auto-rotating regional Cloud KMS key (`90`-day rotation, `modules/storage/main.tf`). Read routes check `version.json` and download updated snapshots atomically into `/tmp`; write routes acquire an atomic distributed GCS lock (`if_generation_match=0`), sync locally, upload only changed files via MD5 comparison, write `version.json` last, and release the lock. When `/tmp` RAM fills up (`512 MiB` cap / `256 MiB` free floor), inactive user directories are evicted in LRU order.
 
-### 3.2 Zero-Trust Multi-Tenant Isolation
-- **Identity Derived Only from Verified Tokens:** Users sign in through Identity Platform in the browser, and every API request includes their signed authentication token. The backend verifies the token signature with Google's public keys and extracts the user's unique account ID.
-- **Physical Separation of User Data:** The user's verified ID—and never a parameter sent in the request body or URL—determines which Cloud Storage prefix, local vector database directory, temporary upload folder, and conversation memory namespace the request can access. Even if two users name a collection `financial_reports` or use the same chat thread ID, their data lives in physically separate databases and memory keys.
-- **Safe File Upload Handling:** In cloud deployments, the ingestion endpoint only accepts direct PDF file uploads (rejecting requests that reference local server file paths). Uploaded files are staged in an isolated per-request temporary directory, verified as valid PDFs, optionally archived to the user's private Cloud Storage folder, and automatically cleaned up from local disk as soon as ingestion finishes.
+### 3.2 Zero-Trust Authentication, Revocation, RBAC & Secret-Free OAuth Binding
+- **Google OIDC Default & Secret-Free `.tfstate`:** Identity Platform defaults to Google Sign-In (`enable_email_password_auth = false`, anonymous and phone sign-in disabled). To prevent storing OAuth 2.0 `client_secret` values inside remote Terraform state, Terraform does not read Secret Manager or manage `default_supported_idp_config`; instead, operators run `make configure-oauth` (`infra/scripts/configure_google_idp.py`), which reads Secret Manager strictly in memory and PATCHes Identity Platform Admin v2 directly.
+- **Strict Token Verification, Revocation & RBAC:** Backend endpoints require `Security(bearer_scheme)` (`FirebaseBearerAuth`), verify RS256 signatures and active session revocation (`AUTH_CHECK_REVOKED=true`), distinguish disabled accounts (`UserDisabledError` $\rightarrow$ `HTTP 403`) and upstream IdP outages (`FirebaseError`/`CertificateFetchError` $\rightarrow$ `HTTP 503`) from invalid tokens (`HTTP 401`), enforce `email_verified` and optional `AUTH_ALLOWED_EMAIL_DOMAINS`, and enforce RBAC roles (`viewer`, `user`, `admin`) via `require_roles()`. `backend_sa` uses a dedicated custom IAM role (`backend_identity_operator`) granting strictly `firebaseauth.users.get` and `firebaseauth.users.delete`.
 
 ### 3.3 Build-Once Frontend with Runtime Cloud Configuration
-- **Separating Image Builds from Cloud Provisioning:** Single-page web applications normally bake API URLs, project IDs, and Firebase API keys into static JavaScript files at `docker build` time (`make build-push`), which happens *before* Terraform (`make deploy`) has provisioned Identity Platform or knows the target project's generated Firebase API key.
-- **Startup Configuration Injection:** Instead, the frontend container generates `/env-config.js` from Cloud Run environment variables the moment the container starts. This lets you build the frontend Docker image once and configure it at deploy time:
-  - **API URLs (`INGESTION_API_URL` & `AGENT_API_URL`):** Set to relative Load Balancer paths (`"/api/ingest"` and `"/api/agent"`) in Cloud Run (overriding the local development defaults `http://localhost:8000` and `http://localhost:8001`).
-  - **Firebase & Project Settings (`FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_AUTH_DOMAIN`):** Dynamically populated by Terraform from the newly created Identity Platform resource and project variables during `make deploy`.
-  - **Approved Model Catalogs (`ALLOWED_LLM_MODELS` & `ALLOWED_EMBEDDING_MODELS`):** Populated from `terraform.tfvars` (in Cloud Run via `/env-config.js`) or root `.env` (in local development via Vite) and mirrored by `GET /collections` so the frontend dropdowns always reflect the active model allowlists.
+- **Separating Image Builds from Cloud Provisioning:** During container startup, `infra/docker/entrypoint-frontend.sh` writes `/env-config.js` from Cloud Run environment variables so one immutable frontend image works across `dev`, `staging`, and `prod`:
+  - **API URLs (`INGESTION_API_URL`, `AGENT_API_URL`):** Set to `/api/ingest` and `/api/agent` behind the Load Balancer (or `http://localhost:8000` / `http://localhost:8001` locally).
+  - **Firebase & Auth UI Toggles (`FIREBASE_API_KEY`, `ENABLE_EMAIL_AUTH`, `ALLOW_SELF_SIGNUP`):** Dynamically populated by Terraform (`enable_email_password_auth = false`, `disable_user_signup = false`), hiding disabled Email/Signup tabs in `AuthGate.jsx`.
+  - **Approved Model Catalogs (`ALLOWED_LLM_MODELS`, `ALLOWED_EMBEDDING_MODELS`):** Synchronized between Terraform, backends, `/env-config.js`, and `GET /collections`.
+
+### 3.4 10-Module Acyclic Terraform DAG & Zero-Downtime State Migrations
+- **6-Level Cycle-Free Module Hierarchy:** Root `infra/terraform/main.tf` connects 10 cohesive child modules (`network`, `storage`, `security`, `compliance` $\rightarrow$ `iam`, `auth` $\rightarrow$ `cloud_run` $\rightarrow$ `load_balancer`, `observability` $\rightarrow$ `availability`), placing `lb_ip` in `modules/network` so no module dependency cycles exist.
+- **In-Place Production Upgrade (`migrations.tf`):** Explicit `moved {}` blocks relocate existing flat resources into `module.*` addresses without recreating live Cloud Run services, static IPs, or CMEK storage buckets, while `removed { destroy = false }` cleanly detaches legacy OAuth IdP state.
 
 ---
 
-## 4. Step-by-Step Implementation Phases
+## 4. End-to-End Architecture Overview Diagram
 
-### Phase 1: Containerization & Infrastructure as Code (`docker/`, `infra/`, `Makefile`)
-**Goal:** Package the frontend and backend services into production container images and define all Google Cloud resources reproducibly in Terraform.
+![InteractiveRAG — Hardened Multi-Tenant GCP Architecture](diagrams/architecture-overview.svg)
 
-- [x] **Docker Packaging (`docker/` & `.dockerignore`):**
-  - **`docker/Dockerfile.backend`:** Build a single unified Python image able to run either the Ingestion service (`src.ingest.app`) or the Agent service (`src.agent.app`).
-  - **`docker/Dockerfile.frontend`, `docker/nginx.conf.template`, `docker/entrypoint-frontend.sh`:** Build the React application and serve it via Nginx, generating `/usr/share/nginx/html/env-config.js` (`window.__ENV__`) dynamically at container startup.
-- [x] **Terraform Modules (`infra/`):**
-  - **`infra/versions.tf`, `infra/variables.tf`, `infra/apis.tf`, `infra/outputs.tf`:** Define provider versions, input variables, required Google Cloud APIs, and stack outputs.
-  - **`infra/storage.tf`:** Provision a private, versioned Cloud Storage bucket (`uniform_bucket_level_access = true`, `public_access_prevention = "enforced"`) with lifecycle rules that prune old archived object versions.
-  - **`infra/iam.tf`:** Provision a least-privilege backend runtime service account (`backend_sa`) with access only to the persistence bucket and Vertex AI models.
-  - **`infra/auth.tf`:** Provision Google Cloud Identity Platform (Email/Password + optional Google OAuth via Secret Manager) and register a Firebase Web App + API key.
-  - **`infra/cloud_run.tf`:** Provision the three Cloud Run Gen2 services (`frontend`, `ingest_api`, `agent_api`) with startup/liveness probes, session affinity on the agent service, and auto-wired environment variables.
-- [x] **Build & Deployment Automation (`Makefile` & `cloudbuild.yaml`):**
-  - Provide `make bootstrap`, `make build-push`, `make plan`, `make deploy`, and `make outputs` commands supporting both local Terraform and Google Cloud Build execution.
+*Editable Draw.io source: [`docs/diagrams/architecture-overview.drawio`](diagrams/architecture-overview.drawio)*
 
 ---
 
-### Phase 2: Backend Authentication (`src/core/auth.py` & `src/core/config.py`)
-**Goal:** Verify user identity on every API request and prevent unauthorized or cross-tenant access.
+## 5. Step-by-Step Implementation Phases
 
-- [x] **Firebase Admin Token Verification (`src/core/auth.py` & `src/core/config.py`):**
-  - Initialize the Firebase Admin SDK using Application Default Credentials and the configured Google Cloud project.
-  - Implement the `get_current_user` FastAPI dependency to extract and validate the `Authorization: Bearer <ID_TOKEN>` header via `firebase_admin.auth.verify_id_token()`, returning `HTTP 401 Unauthorized` on missing, expired, or invalid tokens.
-  - Validate that every extracted user ID (`uid`) conforms to a strict safe character pattern (`^[a-zA-Z0-9_-]{1,128}$`) so it can never be used for directory traversal.
-  - Support a local-development authentication bypass (`AUTH_DISABLED=true`, checked via `is_local_auth_disabled()` and `get_dev_user_id()` in `src/core/config.py`) that is automatically ignored whenever the service runs inside Cloud Run (`K_SERVICE` set).
+### Phase 1: Containerization, CI Gates & 10-Module Terraform IaC (`infra/` & `Makefile`)
+**Goal:** Package the frontend and backend services, enforce automated CI policy/test gates, and provision all Google Cloud resources via modular Terraform.
+
+- [x] **Docker Packaging (`infra/docker/` & `.dockerignore`):**
+  - **`infra/docker/Dockerfile.backend`:** Shared non-root Python `3.12` image running either `src.ingest.app:app` or `src.agent.app:app`.
+  - **`infra/docker/Dockerfile.frontend`, `nginx.conf.template`, `entrypoint-frontend.sh`:** Build the React app and serve via Nginx, generating `/usr/share/nginx/html/env-config.js` (`window.__ENV__`) including `ENABLE_EMAIL_AUTH` and `ALLOW_SELF_SIGNUP` at startup.
+- [x] **10-Module Terraform Stack (`infra/terraform/`):**
+  - **Root (`versions.tf`, `apis.tf`, `main.tf`, `migrations.tf`, `variables.tf`, `outputs.tf`, `terraform.tfvars.example`):** Enforce Terraform `>= 1.9.0`, Google `~> 6.0`, GCS state backend, Level 0 APIs (including `cloudkms.googleapis.com`), Artifact Registry, 6-level module DAG, and zero-downtime state `moved`/`removed` blocks.
+  - **`modules/storage/main.tf`:** Provision regional Cloud KMS keyring/key (`90`-day rotation), GCS CMEK IAM binding, and CMEK-encrypted versioned `chroma_persistence` bucket (`uniform_bucket_level_access = true`, `public_access_prevention = "enforced"`).
+  - **`modules/iam/main.tf`:** Provision `backend_sa`, `frontend_sa`, custom `backend_identity_operator` role (`firebaseauth.users.get`, `firebaseauth.users.delete`), and least-privilege role bindings.
+  - **`modules/auth/main.tf` & `infra/scripts/configure_google_idp.py`:** Provision hardened Identity Platform (`enable_email_password_auth = false`, anonymous/phone disabled, `disable_user_signup`, optional `blocking_functions`) with zero secrets in `.tfstate`, paired with out-of-band `make configure-oauth`.
+  - **`modules/cloud_run/main.tf`:** Provision `ingest_api`, `agent_api`, and `frontend` Gen2 services with HTTP `startup_probe` & `liveness_probe` blocks, Direct VPC Egress tags, session affinity on `agent_api`, and hardened auth/privacy env vars.
+  - **`modules/{network,security,load_balancer,compliance,observability,availability}/main.tf`:** Provision the zero-internet VPC, `/24` subnets, firewalls, restricted VIP/PSC, Cloud Armor WAF, DLP/Model Armor, optional VPC-SC, HTTPS LB, regional audit/telemetry buckets, notification channels, hybrid prod uptime checks, and SLOs.
+- [x] **Build, CI Gates & Deployment Automation (`Makefile`, `.gcloudignore`, `infra/cloudbuild/`):**
+  - `make test`, `make openapi`, `make check-openapi`, `make bootstrap`, `make build-push`, `make policy-check`, `make plan`, `make deploy`, `make configure-oauth`, and `make outputs`.
+  - Root `.gcloudignore` ensures Cloud Build receives `src/`, `tests/`, `infra/`, `docs/`, and `.env.example` so `build-images.yaml` runs `check_static_policies.py` + `unittest discover -s tests -v` before pushing images and `run-terraform.yaml` (`1.11.4`) runs `check_static_policies.py` + `check_region_policy.py` before Terraform plans/applies.
 
 ---
 
-### Phase 3: Per-User Cloud Storage ↔ ChromaDB Persistence (`src/core/storage/` & `src/manage/`)
-**Goal:** Provide fast local ChromaDB reads and writes backed by durable, lock-protected per-user storage in Google Cloud Storage.
+### Phase 2: Backend Authentication, Revocation & RBAC (`src/core/auth.py` & `src/core/config.py`)
+**Goal:** Verify user identity, session revocation, verified email, domain allowlists, and RBAC on every API request while preserving OpenAPI security metadata.
 
-- [x] **Isolated Tenant Paths & Client Cache (`src/core/storage/paths.py`):**
-  - Map each user `uid` to isolated local directories (`/tmp/chroma_db/{uid}` and `/tmp/uploads/{uid}`) and Cloud Storage prefixes (`users/{uid}/chroma_db/`, `users/{uid}/uploads/`, and `users/{uid}/locks/chroma.lock`).
-  - Manage cached ChromaDB client instances with `release_client_cache()` so stale SQLite connections are cleanly closed before refreshing files from Cloud Storage.
-- [x] **Cloud Storage Synchronization (`src/core/storage/gcs_sync.py`):**
-  - Compare the remote `users/{uid}/chroma_db/version.json` marker against the local `/tmp/chroma_db/{uid}/version.json` file and download updated blobs only when a newer snapshot exists.
-  - Upload modified local ChromaDB files, delete remote blobs that were removed locally (such as deleted collection folders), write an updated `version.json` marker, and optionally archive uploaded source PDFs under `users/{uid}/uploads/`.
-- [x] **Distributed Locks & Local Cache Eviction (`src/core/storage/locks.py`):**
-  - Implement `user_read_lock(uid)` and `user_write_lock(uid)` combining per-user in-process locks with an atomic Cloud Storage lock object (`if_generation_match=0` and automatic stale-lock TTL recovery).
-  - Implement `evict_tmp_cache()` to remove the least-recently-used user cache directories from `/tmp` when free container memory drops below threshold.
-- [x] **Collection Management Routes (`src/core/storage/chroma.py` & `src/manage/collections.py`):**
-  - Expose authenticated `GET /collections` (returning collection names, chunk counts, each collection's bound `embedding_model`, and `allowed_llm_models` / `allowed_embedding_models`) and `DELETE /collections/{collection_name}` endpoints wired into `agent-api` via `src/manage/routes.py` and `src/core/app_factory.py`.
+- [x] **Hardened Firebase Admin Verification & RBAC (`src/core/auth.py` & `src/core/config.py`):**
+  - Declare `bearer_scheme` (`HTTPBearer(auto_error=False, scheme_name="FirebaseBearerAuth", bearerFormat="JWT")`) and hide `X-Dev-User-Id` (`include_in_schema=False`).
+  - Pass `check_revoked=is_auth_check_revoked_enabled()` (default `True`), map `UserDisabledError` to `HTTP 403` and `CertificateFetchError`/`FirebaseError` to `HTTP 503`, validate `uid` (`^[a-zA-Z0-9_-]{1,128}$`), enforce `AUTH_REQUIRE_EMAIL_VERIFIED` and `AUTH_ALLOWED_EMAIL_DOMAINS`, expose `require_roles("viewer", "user", "admin")`, provide `delete_identity_user()`, and block `AUTH_DISABLED=true` inside Cloud Run (`K_SERVICE` set).
+
+---
+
+### Phase 3: Per-User CMEK Cloud Storage ↔ ChromaDB Persistence (`src/core/storage/` & `src/manage/`)
+**Goal:** Provide fast local ChromaDB reads and writes backed by durable, lock-protected per-user storage in CMEK-encrypted Cloud Storage.
+
+- [x] **Isolated Tenant Paths, MD5 Delta Sync & Locks (`src/core/storage/`):**
+  - `paths.py`: Map `/tmp/chroma_db/{uid}`, `/tmp/uploads/{uid}`, and `users/{uid}/` GCS prefixes; manage `release_client_cache()`.
+  - `gcs_sync.py`: Compare `version.json`, upload only MD5-changed blobs, delete stale remote blobs, and archive uploads only when `ARCHIVE_UPLOADS_TO_GCS=true`.
+  - `locks.py`: Coordinate `user_read_lock(uid)`, `user_write_lock(uid)` (`if_generation_match=0`, `300s` TTL), and `evict_tmp_cache()`.
+- [x] **Collection & DSAR Routes (`src/manage/`):**
+  - Expose OpenAPI-typed `GET /collections` (`CollectionListResponse`), `DELETE /collections/{collection_name}` (`CollectionDeleteResponse`), `GET /compliance/my-data` (`UserDataInventoryResponse`), and `DELETE /compliance/my-data` (`UserDataEraseResponse`) with RBAC guards on `agent-api`.
 
 ---
 
 ### Phase 4: Multi-Tenant Backend Hardening (`src/ingest/`, `src/query/`, `src/agent/`, `src/core/`)
 **Goal:** Isolate every document upload, vector search, and agent conversation by authenticated user ID and harden server settings for production.
 
-- [x] **Isolated Document Ingestion & Vector Search (`src/ingest/` & `src/query/`):**
-  - Require `uid: str = Depends(get_current_user)` on `POST /ingest` (`src/ingest/routes.py`) and `POST /query` (`src/query/routes.py`).
-  - Block server-filesystem `pdf_paths` ingestion when running in Cloud Run via `validate_server_pdf_paths()` (`src/core/ai_security/guardrails.py` & `src/ingest/upload_parser.py`).
-  - Stage multipart PDF uploads in a per-request directory (`/tmp/uploads/{uid}/{request_uuid}`), archive validated PDFs to Cloud Storage, and guarantee cleanup in a `finally` block.
-- [x] **Isolated Agent Chat & Conversation Memory (`src/agent/`):**
-  - Require `uid: str = Depends(get_current_user)` on `POST /agent` and `POST /agent/stream` (`src/agent/routes.py`).
-  - Namespace all in-memory conversation threads by user ID (`make_user_thread_id(uid, thread_id)` $\rightarrow$ `"{uid}:{thread_id}"` in `src/agent/memory.py`, `src/agent/routes.py`, and `src/agent/service.py`) so users can never read or continue another user's conversation thread.
-- [x] **Production Server & Streaming Configuration (`src/core/app_factory.py` & `src/core/config.py`):**
-  - Provide unauthenticated `GET /health` endpoints for Cloud Run health probes.
-  - Enforce explicit `ALLOWED_ORIGINS` CORS policies in Cloud Run rather than wildcard origins.
-  - Attach `Cache-Control: no-cache` and `X-Accel-Buffering: no` headers to Server-Sent Events (SSE) responses so streaming tokens flush immediately.
+- [x] **Isolated Document Ingestion (`src/ingest/`):**
+  - Require `require_roles("user", "admin")` on `POST /ingest`, block `pdf_paths` in Cloud Run (`HTTP 403`), redact extracted pages via `sanitize_ingestion_texts()` prior to chunking, offload blocking work with `asyncio.to_thread()`, defer/skip `archive_upload()` (`ARCHIVE_UPLOADS_TO_GCS=false` default), and clean `/tmp/uploads/{uid}/{request_uuid}` in `finally`.
+- [x] **Isolated Search & Agent Chat (`src/query/` & `src/agent/`):**
+  - Require `require_roles("viewer", "user", "admin")` on `POST /query`, `POST /agent`, and `POST /agent/stream`, namespace LangGraph memory via `{uid}:{thread_id}`, expose `async def health_check()` (`GET /health`), enforce explicit `ALLOWED_ORIGINS`, flush spans at request completion (`_RequestSpanFlushMiddleware`), and drain async audit/telemetry queues on shutdown (`_app_lifespan`).
 
 ---
 
 ### Phase 5: Frontend Authentication & Runtime Configuration (`frontend/`)
-**Goal:** Add sign-in flows to the React web application and attach authentication tokens to all API requests.
+**Goal:** Enforce Google OIDC primary login (with optional toggled email/signup), attach Bearer tokens, surface HTTP 403 denials, and sign out after account erasure.
 
-- [x] **Runtime Environment & Firebase Initialization (`frontend/index.html` & `frontend/src/firebase.js`):**
-  - Load `/env-config.js` before the application bundle starts (with seamless fallback to local Vite environment variables during local development).
-  - Initialize Firebase Authentication and provide an `authFetch()` wrapper that automatically attaches `Authorization: Bearer <ID_TOKEN>` to all backend REST and streaming requests.
-- [x] **Authentication UI & Session Cleanup (`frontend/src/AuthGate.jsx`, `frontend/src/App.jsx`, `frontend/src/api.js`):**
-  - Gate the dashboard behind a sign-in / sign-up screen supporting Email & Password and Google Sign-In.
-  - Display the signed-in user's account in the header bar with a **Sign Out** button that clears all local collection and chat state upon sign-out or account switch.
+- [x] **Runtime Environment & Auth Gate (`frontend/index.html`, `frontend/src/firebase.js`, `frontend/src/AuthGate.jsx`):**
+  - Load `/env-config.js` before React starts, configure `ENABLE_EMAIL_AUTH` / `ALLOW_SELF_SIGNUP` toggles (defaulting to Google Sign-In only), handle `auth/admin-restricted-operation` and `auth/user-disabled`, and inject `Authorization: Bearer <ID_TOKEN>` via `authFetch()`.
+- [x] **Session Cleanup, 403 Banner & Account Erasure Sign-Out (`frontend/src/App.jsx`):**
+  - Clear local collection and chat state on sign-out, display an explicit `Access Denied (403)` banner with Sign Out button on authorization denial, and sign the user out automatically (`logoutUser()`) after GDPR Art. 17 Identity account deletion.
 
 ---
 
-## 5. Deployment & Multi-Tenant Verification Playbook
+## 6. Deployment & Multi-Tenant Verification Playbook
 
 ### 1. Reproducible Cloud Deployment Commands
 Ensure the `gcloud` CLI is authenticated (`gcloud auth login` and `gcloud auth application-default login`), then run:
 
 ```bash
-# 1. Create your Terraform variables file from the template and set your project_id & region
-cp infra/terraform.tfvars.example infra/terraform.tfvars
+# 1. Run offline unit tests and OpenAPI contract checks
+make test
+make check-openapi
 
-# 2. Enable required GCP APIs, create the Terraform state bucket, and provision Artifact Registry
+# 2. Create your Terraform variables file from the template and set project_id, region, environment & alert emails
+cp infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars
+
+# 3. Enable required GCP APIs (incl. Cloud KMS), create the Terraform state bucket, configure deployer SA & Artifact Registry
 make bootstrap PROJECT_ID="${PROJECT_ID}" REGION="${REGION}"
 
-# 3. Build and push linux/amd64 backend & frontend container images via Google Cloud Build
+# 4. Run static policy check + build + full unittest discover in Cloud Build and push linux/amd64 images
 make build-push PROJECT_ID="${PROJECT_ID}" REGION="${REGION}"
 
-# 4. Provision all infrastructure and deploy the Cloud Run services
+# 5. Run pre-deploy Org Policy + static policy + validate gates, then deploy the 10-module Terraform stack
 make deploy PROJECT_ID="${PROJECT_ID}" REGION="${REGION}"
 
-# 5. View the deployed application URL and resource identifiers
+# 6. Sync Google OAuth Web Client credentials from Secret Manager into Identity Platform strictly in memory
+make configure-oauth PROJECT_ID="${PROJECT_ID}"
+
+# 7. View the deployed Load Balancer URL, WAF policy IDs, KMS key ID, and SLO outputs
 make outputs PROJECT_ID="${PROJECT_ID}" REGION="${REGION}"
 ```
 
 ### 2. Run the Automated Offline Test Suites
-Verify authentication, distributed locking, Cloud Storage synchronization, and multi-tenant API isolation offline without requiring live cloud credentials:
+Verify authentication, revocation, RBAC, storage sync/locking, multi-tenant isolation, and OpenAPI contracts offline:
 
 ```bash
-# Run authentication, storage sync/locking, and multi-tenant isolation unit tests
-.venv/bin/python -m unittest tests.auth tests.storage tests.multi_tenant_api -v
+# Run authentication, storage, multi-tenant isolation, and OpenAPI contract tests
+.venv/bin/python -m unittest tests.test_auth tests.test_storage tests.test_multi_tenant_api tests.test_openapi -v
+
+# Or run the entire discoverable test suite via Makefile
+make test
 ```
 
 ### 3. Live Multi-Tenant Verification Checks
 
 ```bash
 # 1. Verify Unauthenticated Requests Are Rejected (HTTP 401 Unauthorized)
-curl -i "${INGEST_URL}/collections"
+curl -i "${AGENT_URL}/collections"
 curl -i -X POST "${AGENT_URL}/agent" \
   -H "Content-Type: application/json" \
   -d '{"query": "Hello", "collection_name": "test_col"}'
 # Expect on both: HTTP/2 401 Unauthorized
 
 # 2. Verify Strict Tenant Data & Conversation Isolation
-# - Sign in as User A (TOKEN_A) and upload a PDF into collection `confidential_docs`:
+# - Sign in as User A (TOKEN_A) and upload a PDF into collection `confidential_docs` on `ingest-api` (`/api/ingest`):
 curl -s -X POST "${INGEST_URL}/ingest" \
   -H "Authorization: Bearer ${TOKEN_A}" \
   -F "collection_name=confidential_docs" \
   -F "files=@sample.pdf;type=application/pdf" | jq .
 
-# - Sign in as User B (TOKEN_B) and list collections:
-curl -s "${INGEST_URL}/collections" \
+# - Sign in as User B (TOKEN_B) and list collections on `agent-api` (`/api/agent`):
+curl -s "${AGENT_URL}/collections" \
   -H "Authorization: Bearer ${TOKEN_B}" | jq .
-# Expect: {"collections": []} (User A's collection is completely invisible to User B)
+# Expect: {"collections": [], ...} (User A's collection is completely invisible to User B)
 
-# - Attempt to query or delete User A's collection using User B's token:
-curl -i -X POST "${INGEST_URL}/query" \
+# - Attempt to query or delete User A's collection using User B's token on `agent-api` (`/api/agent`):
+curl -i -X POST "${AGENT_URL}/query" \
   -H "Authorization: Bearer ${TOKEN_B}" \
   -H "Content-Type: application/json" \
   -d '{"query": "revenue", "collection_name": "confidential_docs"}'
-curl -i -X DELETE "${INGEST_URL}/collections/confidential_docs" \
+curl -i -X DELETE "${AGENT_URL}/collections/confidential_docs" \
   -H "Authorization: Bearer ${TOKEN_B}"
 # Expect on both: HTTP/2 404 Not Found (User A's collection remains untouched)
 
 # 3. Verify Cross-Service Synchronization & Scale-to-Zero Durability
-# - Immediately query `confidential_docs` on the Agent service as User A (proves `agent-api` pulls the latest `version.json` snapshot written by `ingestion-api`):
+# - Immediately query `confidential_docs` on `agent-api` as User A (proves `agent-api` pulls the latest `version.json` snapshot written by `ingest-api`):
 curl -s -X POST "${AGENT_URL}/agent" \
   -H "Authorization: Bearer ${TOKEN_A}" \
   -H "Content-Type: application/json" \
