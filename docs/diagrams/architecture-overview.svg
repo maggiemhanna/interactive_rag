@@ -1,23 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="2160" height="1080" viewBox="0 0 2160 1080" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="1676" viewBox="0 0 1320 1676" style="max-width: 100%; height: auto;" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
   <title>InteractiveRAG — Hardened Multi-Tenant GCP Architecture</title>
-  <desc>Browser (Google OIDC) -&gt; HTTPS LB + Cloud Armor WAF -&gt; Cloud Run Gen2 -&gt; Zero-Internet VPC -&gt; Single-Region Managed GCP APIs</desc>
+  <desc>5-Tier Top-to-Bottom Architecture: Browser &amp; Probes -&gt; Edge LB &amp; WAF -&gt; Cloud Run Gen2 -&gt; Zero-Internet VPC -&gt; Single-Region GCP Services</desc>
   <defs>
-    <filter id="card-shadow" x="-4%" y="-4%" width="108%" height="112%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.07"/>
+    <filter id="card-shadow" x="-3%" y="-4%" width="106%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0F172A" flood-opacity="0.06"/>
     </filter>
     <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#0F172A"/>
       <stop offset="100%" stop-color="#1E293B"/>
     </linearGradient>
-    <marker id="arrow-0f766e" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0F766E"/>
+    <marker id="arrow-334155" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#334155"/>
     </marker>
-    <marker id="arrow-15803d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#15803D"/>
+    <marker id="arrow-b45309" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#B45309"/>
     </marker>
     <marker id="arrow-1d4ed8" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1D4ED8"/>
+    </marker>
+    <marker id="arrow-0f766e" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0F766E"/>
     </marker>
     <marker id="arrow-4338ca" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4338CA"/>
@@ -25,326 +28,258 @@
     <marker id="arrow-6d28d9" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#6D28D9"/>
     </marker>
-    <marker id="arrow-b45309" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#B45309"/>
+    <marker id="arrow-047857" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#047857"/>
     </marker>
     <marker id="arrow-be185d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#BE185D"/>
     </marker>
   </defs>
-  <rect x="0" y="0" width="2160" height="1080" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
-  <rect x="24" y="16" width="2112" height="58" rx="10" fill="url(#header-grad)"/>
-  <text x="44" y="42" fill="#FFFFFF" font-size="18" font-weight="700">InteractiveRAG — Hardened Multi-Tenant GCP Architecture</text>
-  <text x="44" y="62" fill="#CBD5E1" font-size="12" font-weight="400">Browser (Google OIDC) -&gt; HTTPS LB + Cloud Armor WAF -&gt; Cloud Run Gen2 -&gt; Zero-Internet VPC -&gt; Single-Region Managed GCP APIs</text>
-  <rect x="1904" y="30" width="214" height="28" rx="14" fill="#1D4ED8" stroke="#60A5FA" stroke-width="1"/>
-  <text x="2011" y="48" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">END-TO-END ARCHITECTURE</text>
-  <rect x="408" y="122" width="310" height="840" rx="12" fill="#FEF3C7" fill-opacity="0.45" stroke="#B45309" stroke-width="2"/>
-  <rect x="420" y="132" width="123" height="24" rx="6" fill="#B45309"/>
-  <text x="432" y="148" fill="#FFFFFF" font-size="12" font-weight="700">EDGE PERIMETER</text>
-  <text x="553" y="148" fill="#451A03" font-size="11" font-weight="600">HTTPS LB + Cloud Armor</text>
-  <rect x="858" y="122" width="370" height="840" rx="12" fill="#DBEAFE" fill-opacity="0.45" stroke="#1D4ED8" stroke-width="2"/>
-  <rect x="870" y="132" width="123" height="24" rx="6" fill="#1D4ED8"/>
-  <text x="882" y="148" fill="#FFFFFF" font-size="12" font-weight="700">CLOUD RUN GEN2</text>
-  <text x="1003" y="148" fill="#1E3A8A" font-size="11" font-weight="600">Direct VPC Egress (ALL_TRAFFIC)</text>
-  <rect x="1368" y="122" width="310" height="840" rx="12" fill="#CCFBF1" fill-opacity="0.45" stroke="#0F766E" stroke-width="2"/>
-  <rect x="1380" y="132" width="144" height="24" rx="6" fill="#0F766E"/>
-  <text x="1392" y="148" fill="#FFFFFF" font-size="12" font-weight="700">ZERO-INTERNET VPC</text>
-  <text x="1534" y="148" fill="#134E4A" font-size="11" font-weight="600">No 0.0.0.0/0 Route</text>
-  <rect x="1818" y="122" width="314" height="840" rx="12" fill="#DCFCE7" fill-opacity="0.45" stroke="#15803D" stroke-width="2"/>
-  <rect x="1830" y="132" width="172" height="24" rx="6" fill="#15803D"/>
-  <text x="1842" y="148" fill="#FFFFFF" font-size="12" font-weight="700">REGIONAL GCP SERVICES</text>
-  <text x="2012" y="148" fill="#14532D" font-size="11" font-weight="600">var.region</text>
-  <rect x="28" y="174" width="250" height="195" rx="10" fill="#FFFFFF" stroke="#475569" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="28" y="174" width="250" height="28" rx="10" fill="#F1F5F9"/>
-  <rect x="28" y="192" width="250" height="10" fill="#F1F5F9"/>
-  <line x1="28" y1="202" x2="278" y2="202" stroke="#475569" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="40" y="193" fill="#0F172A" font-size="12" font-weight="700">Browser Client</text>
-  <rect x="234" y="179" width="36" height="18" rx="9" fill="#334155"/>
-  <text x="252.0" y="191.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">OIDC</text>
-  <text x="40" y="218" fill="#1E293B" font-size="11" font-weight="500">React SPA (Single-Origin HTTPS)</text>
-  <text x="40" y="234" fill="#1E293B" font-size="11" font-weight="500">Google OIDC Sign-In (default)</text>
-  <text x="40" y="250" fill="#B91C1C" font-size="11" font-weight="700">Email/pw &amp; anon auth disabled</text>
-  <text x="40" y="266" fill="#1E293B" font-size="11" font-weight="500">Bearer &lt;RS256 Firebase JWT&gt;</text>
-  <text x="40" y="282" fill="#1E293B" font-size="11" font-weight="500">SSE stream + REST API calls</text>
-  <text x="40" y="298" fill="#1E293B" font-size="11" font-weight="500">Auto sign-out on GDPR erasure</text>
-  <rect x="28" y="420" width="250" height="165" rx="10" fill="#FFFFFF" stroke="#BE185D" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="28" y="420" width="250" height="28" rx="10" fill="#FCE7F3"/>
-  <rect x="28" y="438" width="250" height="10" fill="#FCE7F3"/>
-  <line x1="28" y1="448" x2="278" y2="448" stroke="#BE185D" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="40" y="439" fill="#500724" font-size="12" font-weight="700">Cloud Monitoring Probes</text>
-  <rect x="223" y="425" width="47" height="18" rx="9" fill="#DB2777"/>
-  <text x="246.5" y="437.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">UPTIME</text>
-  <text x="40" y="464" fill="#1E293B" font-size="11" font-weight="500">Hybrid Prod Uptime Checks:</text>
-  <text x="40" y="480" fill="#1E293B" font-size="11" font-weight="500">  frontend + agent_api only</text>
-  <text x="40" y="496" fill="#1E293B" font-size="11" font-weight="500">300s interval, 3 regions min</text>
-  <text x="40" y="512" fill="#1E293B" font-size="11" font-weight="500">Disabled in dev/staging for</text>
-  <text x="40" y="528" fill="#1E293B" font-size="11" font-weight="500">  true scale-to-zero</text>
-  <rect x="28" y="640" width="250" height="195" rx="10" fill="#FFFFFF" stroke="#4338CA" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="28" y="640" width="250" height="28" rx="10" fill="#E0E7FF"/>
-  <rect x="28" y="658" width="250" height="10" fill="#E0E7FF"/>
-  <line x1="28" y1="668" x2="278" y2="668" stroke="#4338CA" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="40" y="659" fill="#1E1B4B" font-size="12" font-weight="700">Terraform Modules</text>
-  <rect x="240" y="645" width="30" height="18" rx="9" fill="#4F46E5"/>
-  <text x="255.0" y="657.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">IAC</text>
-  <text x="40" y="684" fill="#1E293B" font-size="11" font-weight="500">10 acyclic child modules:</text>
-  <text x="40" y="700" fill="#1E293B" font-size="11" font-weight="500">network, storage, security,</text>
-  <text x="40" y="716" fill="#1E293B" font-size="11" font-weight="500">compliance, iam, auth,</text>
-  <text x="40" y="732" fill="#1E293B" font-size="11" font-weight="500">cloud_run, load_balancer,</text>
-  <text x="40" y="748" fill="#1E293B" font-size="11" font-weight="500">observability, availability</text>
-  <text x="40" y="764" fill="#4338CA" font-size="11" font-weight="700">Zero secrets in .tfstate</text>
-  <rect x="428" y="174" width="270" height="200" rx="10" fill="#FFFFFF" stroke="#B45309" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="428" y="174" width="270" height="28" rx="10" fill="#FEF3C7"/>
-  <rect x="428" y="192" width="270" height="10" fill="#FEF3C7"/>
-  <line x1="428" y1="202" x2="698" y2="202" stroke="#B45309" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="440" y="193" fill="#451A03" font-size="12" font-weight="700">External HTTPS LB</text>
-  <rect x="660" y="179" width="30" height="18" rx="9" fill="#D97706"/>
-  <text x="675.0" y="191.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">TLS</text>
-  <text x="440" y="218" fill="#1E293B" font-size="11" font-weight="500">Static Anycast IP + sslip.io</text>
-  <text x="440" y="234" fill="#1E293B" font-size="11" font-weight="500">Google-Managed TLS (:443)</text>
-  <text x="440" y="250" fill="#1E293B" font-size="11" font-weight="500">HTTP :80 -&gt; 301 HTTPS redirect</text>
-  <text x="440" y="266" fill="#1E293B" font-size="11" font-weight="500">enable_cdn = false (SSE/API safe)</text>
-  <text x="440" y="282" fill="#1E293B" font-size="11" font-weight="500">/* -&gt; frontend_backend</text>
-  <text x="440" y="298" fill="#1E293B" font-size="11" font-weight="500">/api/ingest/* -&gt; prefix rewrite /</text>
-  <text x="440" y="314" fill="#1E293B" font-size="11" font-weight="500">/api/agent/* -&gt; prefix rewrite /</text>
-  <rect x="428" y="420" width="270" height="210" rx="10" fill="#FFFFFF" stroke="#B45309" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="428" y="420" width="270" height="28" rx="10" fill="#FEF3C7"/>
-  <rect x="428" y="438" width="270" height="10" fill="#FEF3C7"/>
-  <line x1="428" y1="448" x2="698" y2="448" stroke="#B45309" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="440" y="439" fill="#451A03" font-size="12" font-weight="700">Cloud Armor WAF</text>
-  <rect x="660" y="425" width="30" height="18" rx="9" fill="#D97706"/>
-  <text x="675.0" y="437.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">WAF</text>
-  <text x="440" y="464" fill="#1E293B" font-size="11" font-weight="500">Attached to ALL 3 backends</text>
-  <text x="440" y="480" fill="#1E293B" font-size="11" font-weight="500">OWASP CRS v33 (sensitivity=1,</text>
-  <text x="440" y="496" fill="#1E293B" font-size="11" font-weight="500">  enforcing preview=false)</text>
-  <text x="440" y="512" fill="#1E293B" font-size="11" font-weight="500">IP Rate Limit -&gt; deny(429)</text>
-  <text x="440" y="528" fill="#1E293B" font-size="11" font-weight="500">/api/ingest multipart carve-out</text>
-  <text x="440" y="544" fill="#1E293B" font-size="11" font-weight="500">json_parsing=STANDARD</text>
-  <text x="440" y="560" fill="#1E293B" font-size="11" font-weight="500">log_level=VERBOSE -&gt; audit sink</text>
-  <rect x="428" y="675" width="270" height="170" rx="10" fill="#FFFFFF" stroke="#B45309" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="428" y="675" width="270" height="28" rx="10" fill="#FEF3C7"/>
-  <rect x="428" y="693" width="270" height="10" fill="#FEF3C7"/>
-  <line x1="428" y1="703" x2="698" y2="703" stroke="#B45309" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="440" y="694" fill="#451A03" font-size="12" font-weight="700">Serverless NEGs</text>
-  <rect x="660" y="680" width="30" height="18" rx="9" fill="#D97706"/>
-  <text x="675.0" y="692.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">NEG</text>
-  <text x="440" y="719" fill="#1E293B" font-size="11" font-weight="500">frontend_neg, ingest_neg,</text>
-  <text x="440" y="735" fill="#1E293B" font-size="11" font-weight="500">agent_neg (EXTERNAL_MANAGED)</text>
-  <text x="440" y="751" fill="#1E293B" font-size="11" font-weight="500">Private control-plane bridge</text>
-  <text x="440" y="767" fill="#1E293B" font-size="11" font-weight="500">Direct *.run.app blocked via</text>
-  <text x="440" y="783" fill="#1E293B" font-size="11" font-weight="500">INGRESS_INTERNAL_LB</text>
-  <rect x="878" y="174" width="330" height="185" rx="10" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="878" y="174" width="330" height="28" rx="10" fill="#DBEAFE"/>
-  <rect x="878" y="192" width="330" height="10" fill="#DBEAFE"/>
-  <line x1="878" y1="202" x2="1208" y2="202" stroke="#1D4ED8" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="890" y="193" fill="#1E3A8A" font-size="12" font-weight="700">frontend (React + Nginx)</text>
-  <rect x="1170" y="179" width="30" height="18" rx="9" fill="#2563EB"/>
-  <text x="1185.0" y="191.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">SPA</text>
-  <text x="890" y="218" fill="#1E293B" font-size="11" font-weight="500">1 vCPU / 512Mi | conc=80 | 0..5</text>
-  <text x="890" y="234" fill="#1E293B" font-size="11" font-weight="500">startup_probe &amp; liveness_probe</text>
-  <text x="890" y="250" fill="#1E293B" font-size="11" font-weight="500">  GET /healthz:8080 (Nginx)</text>
-  <text x="890" y="266" fill="#1E293B" font-size="11" font-weight="500">Runtime /env-config.js flags:</text>
-  <text x="890" y="282" fill="#1E293B" font-size="11" font-weight="500">  ENABLE_EMAIL_AUTH=false</text>
-  <text x="890" y="298" fill="#1E293B" font-size="11" font-weight="500">  ALLOW_SELF_SIGNUP=false</text>
-  <rect x="878" y="390" width="330" height="250" rx="10" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="878" y="390" width="330" height="28" rx="10" fill="#DBEAFE"/>
-  <rect x="878" y="408" width="330" height="10" fill="#DBEAFE"/>
-  <line x1="878" y1="418" x2="1208" y2="418" stroke="#1D4ED8" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="890" y="409" fill="#1E3A8A" font-size="12" font-weight="700">ingest-api (PDF Write Path)</text>
-  <rect x="1158" y="395" width="42" height="18" rx="9" fill="#2563EB"/>
-  <text x="1179.0" y="407.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">WRITE</text>
-  <text x="890" y="434" fill="#1E293B" font-size="11" font-weight="500">2 vCPU / 4Gi | conc=4 | 0..5 | 300s</text>
-  <text x="890" y="450" fill="#1E293B" font-size="11" font-weight="500">startup_probe (2/5/3s x12) &amp;</text>
-  <text x="890" y="466" fill="#1E293B" font-size="11" font-weight="500">  liveness_probe (/health:8080)</text>
-  <text x="890" y="482" fill="#1E293B" font-size="11" font-weight="500">HTTPBearer + require_roles(user|admin)</text>
-  <text x="890" y="498" fill="#1E293B" font-size="11" font-weight="500">asyncio.to_thread keeps /health live</text>
-  <text x="890" y="514" fill="#1E293B" font-size="11" font-weight="500">Pre-embedding Model Armor SDP PII</text>
-  <text x="890" y="530" fill="#1E293B" font-size="11" font-weight="500">  redaction BEFORE splitting/writes</text>
-  <text x="890" y="546" fill="#1E293B" font-size="11" font-weight="500">Direct VPC Egress -&gt; ingest-subnet</text>
-  <text x="890" y="562" fill="#1E293B" font-size="11" font-weight="500">Shared backend_sa + write lock</text>
-  <rect x="878" y="670" width="330" height="272" rx="10" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="878" y="670" width="330" height="28" rx="10" fill="#DBEAFE"/>
-  <rect x="878" y="688" width="330" height="10" fill="#DBEAFE"/>
-  <line x1="878" y1="698" x2="1208" y2="698" stroke="#1D4ED8" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="890" y="689" fill="#1E3A8A" font-size="12" font-weight="700">agent-api (RAG &amp; Control Plane)</text>
-  <rect x="1164" y="675" width="36" height="18" rx="9" fill="#2563EB"/>
-  <text x="1182.0" y="687.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">READ</text>
-  <text x="890" y="714" fill="#1E293B" font-size="11" font-weight="500">2 vCPU / 2Gi | conc=32 | 0..10 | 300s</text>
-  <text x="890" y="730" fill="#1E293B" font-size="11" font-weight="500">session_affinity=true | cpu_idle=true</text>
-  <text x="890" y="746" fill="#1E293B" font-size="11" font-weight="500">startup_probe &amp; liveness_probe (/health)</text>
-  <text x="890" y="762" fill="#1E293B" font-size="11" font-weight="500">POST /agent, /agent/stream, /query</text>
-  <text x="890" y="778" fill="#1E293B" font-size="11" font-weight="500">GET/DELETE /collections &amp; /compliance</text>
-  <text x="890" y="794" fill="#1E293B" font-size="11" font-weight="500">LangGraph: input_guard -&gt; model_call</text>
-  <text x="890" y="810" fill="#1E293B" font-size="11" font-weight="500">  &lt;-&gt; tools (Hybrid RRF + PI/URI drop</text>
-  <text x="890" y="826" fill="#1E293B" font-size="11" font-weight="500">  + XML spotlight) -&gt; output_guard</text>
-  <text x="890" y="842" fill="#1E293B" font-size="11" font-weight="500">EU AI Act Art. 50 provenance + DSAR</text>
-  <text x="890" y="858" fill="#1E293B" font-size="11" font-weight="500">Direct VPC Egress -&gt; agent-subnet</text>
-  <rect x="1388" y="174" width="270" height="220" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="1388" y="174" width="270" height="28" rx="10" fill="#CCFBF1"/>
-  <rect x="1388" y="192" width="270" height="10" fill="#CCFBF1"/>
-  <line x1="1388" y1="202" x2="1658" y2="202" stroke="#0F766E" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="1400" y="193" fill="#134E4A" font-size="12" font-weight="700">Subnets (/24 &amp; /28)</text>
-  <rect x="1620" y="179" width="30" height="18" rx="9" fill="#0D9488"/>
-  <text x="1635.0" y="191.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">VPC</text>
-  <text x="1400" y="218" fill="#1E293B" font-size="11" font-weight="500">ingest-subnet: 10.10.1.0/24</text>
-  <text x="1400" y="234" fill="#1E293B" font-size="11" font-weight="500">agent-subnet: 10.10.2.0/24</text>
-  <text x="1400" y="250" fill="#1E293B" font-size="11" font-weight="500">psc-subnet: 10.10.3.0/28</text>
-  <text x="1400" y="266" fill="#1E293B" font-size="11" font-weight="500">Private Google Access = ON</text>
-  <text x="1400" y="282" fill="#1E293B" font-size="11" font-weight="500">Optional VPC Flow Logs</text>
-  <text x="1400" y="298" fill="#B91C1C" font-size="11" font-weight="700">ingest &lt;-&gt; agent lateral</text>
-  <text x="1400" y="314" fill="#B91C1C" font-size="11" font-weight="700">movement BLOCKED (65534)</text>
-  <rect x="1388" y="424" width="270" height="250" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="1388" y="424" width="270" height="28" rx="10" fill="#CCFBF1"/>
-  <rect x="1388" y="442" width="270" height="10" fill="#CCFBF1"/>
-  <line x1="1388" y1="452" x2="1658" y2="452" stroke="#0F766E" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="1400" y="443" fill="#134E4A" font-size="12" font-weight="700">East-West &amp; Egress FW</text>
-  <rect x="1625" y="429" width="25" height="18" rx="9" fill="#0D9488"/>
-  <text x="1637.5" y="441.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">FW</text>
-  <text x="1400" y="468" fill="#1E293B" font-size="11" font-weight="500">Prio 65534: DENY ALL EGRESS</text>
-  <text x="1400" y="484" fill="#1E293B" font-size="11" font-weight="500">Prio 65534: DENY ALL INGRESS</text>
-  <text x="1400" y="500" fill="#1E293B" font-size="11" font-weight="500">Prio 1000: ALLOW TCP:443 -&gt;</text>
-  <text x="1400" y="516" fill="#1E293B" font-size="11" font-weight="500">  199.36.153.4/30 (restricted)</text>
-  <text x="1400" y="532" fill="#1E293B" font-size="11" font-weight="500">Prio 1010: ALLOW TCP:443 -&gt;</text>
-  <text x="1400" y="548" fill="#1E293B" font-size="11" font-weight="500">  199.36.153.8/30 (www x509)</text>
-  <text x="1400" y="564" fill="#1E293B" font-size="11" font-weight="500">Prio 1020: ALLOW TCP:443 -&gt;</text>
-  <text x="1400" y="580" fill="#1E293B" font-size="11" font-weight="500">  10.10.3.0/28 (Model Armor PSC)</text>
-  <text x="1400" y="596" fill="#1E293B" font-size="11" font-weight="500">INCLUDE_ALL_METADATA logging</text>
-  <rect x="1388" y="704" width="270" height="238" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="2" stroke-dasharray="6 4" filter="url(#card-shadow)"/>
-  <rect x="1388" y="704" width="270" height="28" rx="10" fill="#EDE9FE"/>
-  <rect x="1388" y="722" width="270" height="10" fill="#EDE9FE"/>
-  <line x1="1388" y1="732" x2="1658" y2="732" stroke="#6D28D9" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="1400" y="723" fill="#3B0764" font-size="12" font-weight="700">DNS, PSC &amp; VPC-SC</text>
-  <rect x="1620" y="709" width="30" height="18" rx="9" fill="#7C3AED"/>
-  <text x="1635.0" y="721.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">PSC</text>
-  <text x="1400" y="748" fill="#1E293B" font-size="11" font-weight="500">*.googleapis.com -&gt; CNAME</text>
-  <text x="1400" y="764" fill="#1E293B" font-size="11" font-weight="500">  restricted.googleapis.com</text>
-  <text x="1400" y="780" fill="#1E293B" font-size="11" font-weight="500">  (199.36.153.4/30 + route)</text>
-  <text x="1400" y="796" fill="#1E293B" font-size="11" font-weight="500">www.googleapis.com override -&gt;</text>
-  <text x="1400" y="812" fill="#1E293B" font-size="11" font-weight="500">  199.36.153.8/30 (x509 certs)</text>
-  <text x="1400" y="828" fill="#1E293B" font-size="11" font-weight="500">modelarmor.&lt;reg&gt;.rep -&gt; PSC IP</text>
-  <text x="1400" y="844" fill="#1E293B" font-size="11" font-weight="500">Optional VPC-SC Perimeter</text>
-  <text x="1400" y="860" fill="#1E293B" font-size="11" font-weight="500">  (enable_vpc_sc=false default,</text>
-  <text x="1400" y="876" fill="#1E293B" font-size="11" font-weight="500">  dry-run spec mode)</text>
-  <rect x="1838" y="174" width="274" height="148" rx="10" fill="#FFFFFF" stroke="#4338CA" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="1838" y="174" width="274" height="28" rx="10" fill="#E0E7FF"/>
-  <rect x="1838" y="192" width="274" height="10" fill="#E0E7FF"/>
-  <line x1="1838" y1="202" x2="2112" y2="202" stroke="#4338CA" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="1850" y="193" fill="#1E1B4B" font-size="12" font-weight="700">Identity Platform</text>
-  <rect x="2074" y="179" width="30" height="18" rx="9" fill="#4F46E5"/>
-  <text x="2089.0" y="191.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">IDP</text>
-  <text x="1850" y="218" fill="#1E293B" font-size="11" font-weight="500">Google OIDC default; anon=false</text>
-  <text x="1850" y="234" fill="#1E293B" font-size="11" font-weight="500">verify_id_token(check_revoked=True)</text>
-  <text x="1850" y="250" fill="#1E293B" font-size="11" font-weight="500">Custom role: .users.get &amp; .delete</text>
-  <text x="1850" y="266" fill="#1E293B" font-size="11" font-weight="500">Email verified + domain + RBAC</text>
-  <rect x="1838" y="342" width="274" height="120" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="1838" y="342" width="274" height="28" rx="10" fill="#EDE9FE"/>
-  <rect x="1838" y="360" width="274" height="10" fill="#EDE9FE"/>
-  <line x1="1838" y1="370" x2="2112" y2="370" stroke="#6D28D9" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="1850" y="361" fill="#3B0764" font-size="12" font-weight="700">Vertex AI (Regional)</text>
-  <rect x="2079" y="347" width="25" height="18" rx="9" fill="#7C3AED"/>
-  <text x="2091.5" y="359.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">AI</text>
-  <text x="1850" y="386" fill="#1E293B" font-size="11" font-weight="500">Gemini 2.5 Flash / Pro / Lite</text>
-  <text x="1850" y="402" fill="#1E293B" font-size="11" font-weight="500">Embeddings: gemini-embedding-001</text>
-  <text x="1850" y="418" fill="#1E293B" font-size="11" font-weight="500">HarmBlockThreshold enforced</text>
-  <rect x="1838" y="482" width="274" height="155" rx="10" fill="#FFFFFF" stroke="#15803D" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="1838" y="482" width="274" height="28" rx="10" fill="#DCFCE7"/>
-  <rect x="1838" y="500" width="274" height="10" fill="#DCFCE7"/>
-  <line x1="1838" y1="510" x2="2112" y2="510" stroke="#15803D" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="1850" y="501" fill="#14532D" font-size="12" font-weight="700">GCS + KMS CMEK</text>
-  <rect x="2068" y="487" width="36" height="18" rx="9" fill="#16A34A"/>
-  <text x="2086.0" y="499.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">CMEK</text>
-  <text x="1850" y="526" fill="#1E293B" font-size="11" font-weight="500">Regional KMS Key (90d rotation)</text>
-  <text x="1850" y="542" fill="#1E293B" font-size="11" font-weight="500">default_kms_key_name + versioned</text>
-  <text x="1850" y="558" fill="#1E293B" font-size="11" font-weight="500">chroma_db/ + version.json + lock</text>
-  <text x="1850" y="574" fill="#1E293B" font-size="11" font-weight="500">ARCHIVE_UPLOADS_TO_GCS=false</text>
-  <text x="1850" y="590" fill="#1E293B" font-size="11" font-weight="500">GDPR Art. 17 live+noncurrent wipe</text>
-  <rect x="1838" y="657" width="274" height="145" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="1838" y="657" width="274" height="28" rx="10" fill="#EDE9FE"/>
-  <rect x="1838" y="675" width="274" height="10" fill="#EDE9FE"/>
-  <line x1="1838" y1="685" x2="2112" y2="685" stroke="#6D28D9" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="1850" y="676" fill="#3B0764" font-size="12" font-weight="700">Model Armor &amp; DLP</text>
-  <rect x="2074" y="662" width="30" height="18" rx="9" fill="#7C3AED"/>
-  <text x="2089.0" y="674.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">DLP</text>
-  <text x="1850" y="701" fill="#1E293B" font-size="11" font-weight="500">rag_guard template (regional)</text>
-  <text x="1850" y="717" fill="#1E293B" font-size="11" font-weight="500">pi_and_jailbreak, malicious_uri,</text>
-  <text x="1850" y="733" fill="#1E293B" font-size="11" font-weight="500">  csam, rai + Advanced SDP</text>
-  <text x="1850" y="749" fill="#1E293B" font-size="11" font-weight="500">ai_output_inspect / deidentify</text>
-  <rect x="1838" y="822" width="274" height="128" rx="10" fill="#FFFFFF" stroke="#BE185D" stroke-width="2" filter="url(#card-shadow)"/>
-  <rect x="1838" y="822" width="274" height="28" rx="10" fill="#FCE7F3"/>
-  <rect x="1838" y="840" width="274" height="10" fill="#FCE7F3"/>
-  <line x1="1838" y1="850" x2="2112" y2="850" stroke="#BE185D" stroke-width="1" stroke-opacity="0.4"/>
-  <text x="1850" y="841" fill="#500724" font-size="12" font-weight="700">Logging, Trace &amp; SLOs</text>
-  <rect x="2074" y="827" width="30" height="18" rx="9" fill="#DB2777"/>
-  <text x="2089.0" y="839.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">OBS</text>
-  <text x="1850" y="866" fill="#1E293B" font-size="11" font-weight="500">Async Cloud Logging queues</text>
-  <text x="1850" y="882" fill="#1E293B" font-size="11" font-weight="500">Batched Cloud Trace (1 RPC/req)</text>
-  <text x="1850" y="898" fill="#1E293B" font-size="11" font-weight="500">Dashboards, 5 Alerts + Channels</text>
-  <text x="1850" y="914" fill="#1E293B" font-size="11" font-weight="500">4 SLOs (28d) + compliance sink</text>
-  <polyline points="153,174 153,96 2095,96 2095,174" fill="none" stroke="#4338CA" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-4338ca)"/>
-  <rect x="702" y="86" width="236" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#4338CA" stroke-width="1.2"/>
-  <text x="820" y="99.5" text-anchor="middle" fill="#4338CA" font-size="10" font-weight="700">1. Google OIDC Sign-In -&gt; RS256 JWT</text>
-  <polyline points="278,250 428,250" fill="none" stroke="#B45309" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-b45309)"/>
-  <rect x="302" y="240" width="82" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#B45309" stroke-width="1.2"/>
-  <text x="343" y="253.5" text-anchor="middle" fill="#B45309" font-size="10" font-weight="700">HTTPS :443</text>
-  <polyline points="278,495 343,495 343,325 428,325" fill="none" stroke="#BE185D" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4" marker-end="url(#arrow-be185d)"/>
-  <rect x="299" y="405" width="88" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#BE185D" stroke-width="1.2"/>
-  <text x="343" y="418.5" text-anchor="middle" fill="#BE185D" font-size="10" font-weight="700">300s Probes</text>
-  <polyline points="563,374 563,420" fill="none" stroke="#B45309" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-b45309)"/>
-  <polyline points="563,630 563,675" fill="none" stroke="#B45309" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-b45309)"/>
-  <polyline points="698,720 742,720 742,266 878,266" fill="none" stroke="#1D4ED8" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-1d4ed8)"/>
-  <rect x="724" y="335" width="36" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#1D4ED8" stroke-width="1.2"/>
-  <text x="742" y="348.5" text-anchor="middle" fill="#1D4ED8" font-size="10" font-weight="700">/*</text>
-  <polyline points="698,755 796,755 796,515 878,515" fill="none" stroke="#1D4ED8" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-1d4ed8)"/>
-  <rect x="752" y="585" width="88" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#1D4ED8" stroke-width="1.2"/>
-  <text x="796" y="598.5" text-anchor="middle" fill="#1D4ED8" font-size="10" font-weight="700">/api/ingest/*</text>
-  <polyline points="698,795 878,795" fill="none" stroke="#1D4ED8" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-1d4ed8)"/>
-  <rect x="746" y="785" width="84" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#1D4ED8" stroke-width="1.2"/>
-  <text x="788" y="798.5" text-anchor="middle" fill="#1D4ED8" font-size="10" font-weight="700">/api/agent/*</text>
-  <polyline points="1208,515 1262,515 1262,260 1388,260" fill="none" stroke="#0F766E" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-0f766e)"/>
-  <rect x="1216" y="385" width="92" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#0F766E" stroke-width="1.2"/>
-  <text x="1262" y="398.5" text-anchor="middle" fill="#0F766E" font-size="10" font-weight="700">ingest-subnet</text>
-  <polyline points="1208,800 1320,800 1320,325 1388,325" fill="none" stroke="#0F766E" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-0f766e)"/>
-  <rect x="1275" y="670" width="90" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#0F766E" stroke-width="1.2"/>
-  <text x="1320" y="683.5" text-anchor="middle" fill="#0F766E" font-size="10" font-weight="700">agent-subnet</text>
-  <polyline points="1523,394 1523,424" fill="none" stroke="#0F766E" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-0f766e)"/>
-  <polyline points="1523,674 1523,704" fill="none" stroke="#0F766E" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-0f766e)"/>
-  <polyline points="1658,456 1748,456 1748,248 1838,248" fill="none" stroke="#4338CA" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-4338ca)"/>
-  <rect x="1700" y="305" width="96" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#4338CA" stroke-width="1.2"/>
-  <text x="1748" y="318.5" text-anchor="middle" fill="#4338CA" font-size="10" font-weight="700">check_revoked</text>
-  <polyline points="1658,515 1765,515 1765,402 1838,402" fill="none" stroke="#6D28D9" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-6d28d9)"/>
-  <rect x="1729" y="445" width="72" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#6D28D9" stroke-width="1.2"/>
-  <text x="1765" y="458.5" text-anchor="middle" fill="#6D28D9" font-size="10" font-weight="700">Vertex AI</text>
-  <polyline points="1658,575 1838,575" fill="none" stroke="#15803D" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-15803d)"/>
-  <rect x="1712" y="565" width="72" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#15803D" stroke-width="1.2"/>
-  <text x="1748" y="578.5" text-anchor="middle" fill="#15803D" font-size="10" font-weight="700">.153.4/30</text>
-  <polyline points="1658,745 1838,745" fill="none" stroke="#6D28D9" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-6d28d9)"/>
-  <rect x="1705" y="735" width="86" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#6D28D9" stroke-width="1.2"/>
-  <text x="1748" y="748.5" text-anchor="middle" fill="#6D28D9" font-size="10" font-weight="700">PSC .3.0/28</text>
-  <polyline points="1658,886 1838,886" fill="none" stroke="#BE185D" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-be185d)"/>
-  <rect x="1709" y="876" width="78" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.97" stroke="#BE185D" stroke-width="1.2"/>
-  <text x="1748" y="889.5" text-anchor="middle" fill="#BE185D" font-size="10" font-weight="700">Log / Trace</text>
-  <rect x="28" y="984" width="2104" height="76" rx="10" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
-  <rect x="40" y="992" width="92" height="20" rx="5" fill="#1E293B"/>
-  <text x="86" y="1006" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="700">LEGEND</text>
-  <rect x="146" y="996" width="18" height="14" rx="4" fill="#F1F5F9" stroke="#475569" stroke-width="1.8"/>
-  <text x="170" y="1007" fill="#0F172A" font-size="10.5" font-weight="600">Client / External</text>
-  <rect x="542" y="996" width="18" height="14" rx="4" fill="#FEF3C7" stroke="#B45309" stroke-width="1.8"/>
-  <text x="566" y="1007" fill="#0F172A" font-size="10.5" font-weight="600">Edge LB / Cloud Armor WAF</text>
-  <rect x="938" y="996" width="18" height="14" rx="4" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.8"/>
-  <text x="962" y="1007" fill="#0F172A" font-size="10.5" font-weight="600">Cloud Run Gen2</text>
-  <rect x="1334" y="996" width="18" height="14" rx="4" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.8"/>
-  <text x="1358" y="1007" fill="#0F172A" font-size="10.5" font-weight="600">Zero-Internet VPC / FW</text>
-  <rect x="1730" y="996" width="18" height="14" rx="4" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1.8"/>
-  <text x="1754" y="1007" fill="#0F172A" font-size="10.5" font-weight="600">AI Security / PSC / Vertex</text>
-  <rect x="146" y="1022" width="18" height="14" rx="4" fill="#DCFCE7" stroke="#15803D" stroke-width="1.8"/>
-  <text x="170" y="1033" fill="#0F172A" font-size="10.5" font-weight="600">GCS + KMS CMEK</text>
-  <rect x="542" y="1022" width="18" height="14" rx="4" fill="#E0E7FF" stroke="#4338CA" stroke-width="1.8"/>
-  <text x="566" y="1033" fill="#0F172A" font-size="10.5" font-weight="600">Identity / IAM / IaC</text>
-  <rect x="938" y="1022" width="18" height="14" rx="4" fill="#FCE7F3" stroke="#BE185D" stroke-width="1.8"/>
-  <text x="962" y="1033" fill="#0F172A" font-size="10.5" font-weight="600">Observability / SLOs</text>
-  <line x1="1334" y1="1029" x2="1356" y2="1029" stroke="#BE185D" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arrow-be185d)"/>
-  <text x="1362" y="1033" fill="#0F172A" font-size="10.5" font-weight="600">Uptime Probe Path</text>
-  <circle cx="1739" cy="1029" r="7" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.5"/>
-  <line x1="1735" y1="1025" x2="1743" y2="1033" stroke="#B91C1C" stroke-width="2"/>
-  <line x1="1743" y1="1025" x2="1735" y2="1033" stroke="#B91C1C" stroke-width="2"/>
-  <text x="1754" y="1033" fill="#0F172A" font-size="10.5" font-weight="600">Blocked Lateral Flow</text>
+  <rect x="0" y="0" width="1320" height="1676" rx="12" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5"/>
+  <rect x="24" y="16" width="1272" height="78" rx="10" fill="url(#header-grad)"/>
+  <text x="46" y="48" fill="#FFFFFF" font-size="25" font-weight="700">InteractiveRAG — Hardened Multi-Tenant GCP Architecture</text>
+  <text x="46" y="75" fill="#CBD5E1" font-size="14.5" font-weight="400">Browser (Google OIDC) → HTTPS LB + Cloud Armor WAF → Cloud Run Gen2 → Zero-Internet VPC → Single-Region GCP APIs</text>
+  <rect x="1104" y="34" width="172" height="30" rx="15" fill="#1D4ED8" stroke="#60A5FA" stroke-width="1"/>
+  <text x="1190" y="54" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">5-TIER OVERVIEW</text>
+  <rect x="24" y="112" width="1272" height="190" rx="12" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <rect x="40" y="122" width="246" height="28" rx="6" fill="#334155"/>
+  <text x="163.0" y="141" text-anchor="middle" fill="#FFFFFF" font-size="15.5" font-weight="700">TIER 1 · CLIENTS &amp; PROBES</text>
+  <text x="1276" y="141" text-anchor="end" fill="#334155" font-size="14.5" font-weight="600">Single-Origin Browser &amp; Hybrid Availability Probes</text>
+  <rect x="24" y="374" width="1272" height="190" rx="12" fill="#FFFFFF" stroke="#B45309" stroke-width="1.8"/>
+  <rect x="40" y="384" width="236" height="28" rx="6" fill="#B45309"/>
+  <text x="158.0" y="403" text-anchor="middle" fill="#FFFFFF" font-size="15.5" font-weight="700">TIER 2 · EDGE PERIMETER</text>
+  <text x="1276" y="403" text-anchor="end" fill="#92400E" font-size="14.5" font-weight="600">Managed TLS · Enforcing WAF · Serverless NEGs</text>
+  <rect x="24" y="646" width="1272" height="190" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.8"/>
+  <rect x="40" y="656" width="238" height="28" rx="6" fill="#1D4ED8"/>
+  <text x="159.0" y="675" text-anchor="middle" fill="#FFFFFF" font-size="15.5" font-weight="700">TIER 3 · CLOUD RUN GEN2</text>
+  <text x="870" y="675" text-anchor="middle" fill="#1E3A8A" font-size="14.5" font-weight="600">Internal-LB Ingress Only · Startup &amp; Liveness Probes</text>
+  <rect x="24" y="920" width="1272" height="190" rx="12" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.8"/>
+  <rect x="40" y="930" width="264" height="28" rx="6" fill="#0F766E"/>
+  <text x="172.0" y="949" text-anchor="middle" fill="#FFFFFF" font-size="15.5" font-weight="700">TIER 4 · ZERO-INTERNET VPC</text>
+  <text x="1276" y="949" text-anchor="end" fill="#134E4A" font-size="14.5" font-weight="600">No Public Internet Route · Direct VPC Egress</text>
+  <rect x="24" y="1190" width="1272" height="378" rx="12" fill="#FFFFFF" stroke="#047857" stroke-width="1.8"/>
+  <rect x="40" y="1200" width="292" height="28" rx="6" fill="#047857"/>
+  <text x="186.0" y="1219" text-anchor="middle" fill="#FFFFFF" font-size="15.5" font-weight="700">TIER 5 · SINGLE-REGION SERVICES</text>
+  <text x="1276" y="1219" text-anchor="end" fill="#064E3B" font-size="14.5" font-weight="600">Single-Region Only</text>
+  <rect x="44" y="160" width="592" height="128" rx="10" fill="#F8FAFC" stroke="#334155" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="44" y="160" width="592" height="40" rx="10" fill="#E2E8F0"/>
+  <rect x="44" y="188" width="592" height="12" fill="#E2E8F0"/>
+  <line x1="44" y1="200" x2="636" y2="200" stroke="#334155" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="58" y="186" fill="#0F172A" font-size="17" font-weight="700">Browser SPA</text>
+  <rect x="568" y="168" width="54" height="24" rx="12" fill="#334155"/>
+  <text x="595.0" y="184.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">OIDC</text>
+  <text x="58" y="226" fill="#1E293B" font-size="15" font-weight="500">• React SPA · Google OIDC default (password &amp; anon off)</text>
+  <text x="58" y="249" fill="#1E293B" font-size="15" font-weight="500">• Sends Bearer RS256 Firebase JWT per API request</text>
+  <text x="58" y="272" fill="#1E293B" font-size="15" font-weight="500">• REST APIs, real-time SSE stream &amp; auto sign-out on erase</text>
+  <rect x="684" y="160" width="592" height="128" rx="10" fill="#FDF2F8" stroke="#BE185D" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="684" y="160" width="592" height="40" rx="10" fill="#FCE7F3"/>
+  <rect x="684" y="188" width="592" height="12" fill="#FCE7F3"/>
+  <line x1="684" y1="200" x2="1276" y2="200" stroke="#BE185D" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="698" y="186" fill="#831843" font-size="17" font-weight="700">Prod Uptime Probes</text>
+  <rect x="1190" y="168" width="72" height="24" rx="12" fill="#BE185D"/>
+  <text x="1226.0" y="184.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">UPTIME</text>
+  <text x="698" y="226" fill="#1E293B" font-size="15" font-weight="500">• Probes frontend &amp; agent-api only (5m across 3 regions)</text>
+  <text x="698" y="249" fill="#1E293B" font-size="15" font-weight="500">• Validates HTTPS availability &amp; TLS certificate health</text>
+  <text x="698" y="272" fill="#1E293B" font-size="15" font-weight="500">• Disabled for ingest-api &amp; non-prod (scales to zero)</text>
+  <rect x="44" y="422" width="540" height="128" rx="10" fill="#FFFBEB" stroke="#B45309" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="44" y="422" width="540" height="40" rx="10" fill="#FEF3C7"/>
+  <rect x="44" y="450" width="540" height="12" fill="#FEF3C7"/>
+  <line x1="44" y1="462" x2="584" y2="462" stroke="#B45309" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="58" y="448" fill="#78350F" font-size="17" font-weight="700">Global External HTTPS LB</text>
+  <rect x="480" y="430" width="90" height="24" rx="12" fill="#B45309"/>
+  <text x="525.0" y="446.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">TLS :443</text>
+  <text x="58" y="488" fill="#1E293B" font-size="15" font-weight="500">• Static Anycast IP · HTTP :80 → 301 HTTPS redirect</text>
+  <text x="58" y="511" fill="#1E293B" font-size="15" font-weight="500">• Managed TLS :443, CDN off (SSE &amp; API stream safe)</text>
+  <text x="58" y="534" fill="#1E293B" font-size="15" font-weight="500">• URL prefix routing via Serverless NEGs to Cloud Run</text>
+  <rect x="736" y="422" width="540" height="128" rx="10" fill="#FFFBEB" stroke="#B45309" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="736" y="422" width="540" height="40" rx="10" fill="#FEF3C7"/>
+  <rect x="736" y="450" width="540" height="12" fill="#FEF3C7"/>
+  <line x1="736" y1="462" x2="1276" y2="462" stroke="#B45309" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="750" y="448" fill="#78350F" font-size="17" font-weight="700">Cloud Armor WAF</text>
+  <rect x="1214" y="430" width="48" height="24" rx="12" fill="#B45309"/>
+  <text x="1238.0" y="446.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">WAF</text>
+  <text x="750" y="488" fill="#1E293B" font-size="15" font-weight="500">• Enforced across all 3 Serverless NEG backend services</text>
+  <text x="750" y="511" fill="#1E293B" font-size="15" font-weight="500">• OWASP CRS enforcing · per-IP rate limit (HTTP 429)</text>
+  <text x="750" y="534" fill="#1E293B" font-size="15" font-weight="500">• /api/ingest multipart carve-out + verbose audit logs</text>
+  <rect x="44" y="694" width="393" height="128" rx="10" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="44" y="694" width="393" height="40" rx="10" fill="#DBEAFE"/>
+  <rect x="44" y="722" width="393" height="12" fill="#DBEAFE"/>
+  <line x1="44" y1="734" x2="437" y2="734" stroke="#1D4ED8" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="58" y="720" fill="#1E3A8A" font-size="16.5" font-weight="700">frontend (React + Nginx)</text>
+  <rect x="375" y="702" width="48" height="24" rx="12" fill="#1D4ED8"/>
+  <text x="399.0" y="718.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">SPA</text>
+  <text x="58" y="760" fill="#1E293B" font-size="15" font-weight="500">• Stateless React SPA served by Nginx</text>
+  <text x="58" y="783" fill="#1E293B" font-size="15" font-weight="500">• OIDC-only auth via runtime config flags</text>
+  <text x="58" y="806" fill="#1E293B" font-size="15" font-weight="500">• HTTP health probes · no VPC egress</text>
+  <rect x="463" y="694" width="394" height="128" rx="10" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="463" y="694" width="394" height="40" rx="10" fill="#DBEAFE"/>
+  <rect x="463" y="722" width="394" height="12" fill="#DBEAFE"/>
+  <line x1="463" y1="734" x2="857" y2="734" stroke="#1D4ED8" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="477" y="720" fill="#1E3A8A" font-size="16.5" font-weight="700">ingest-api (PDF Write Path)</text>
+  <rect x="780" y="702" width="63" height="24" rx="12" fill="#1D4ED8"/>
+  <text x="811.5" y="718.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">WRITE</text>
+  <text x="477" y="760" fill="#1E293B" font-size="15" font-weight="500">• JWT + RBAC (user | admin) write auth</text>
+  <text x="477" y="783" fill="#1E293B" font-size="15" font-weight="500">• Pre-embed PII redaction (SDP) + lock</text>
+  <text x="477" y="806" fill="#1E293B" font-size="15" font-weight="500">• Direct VPC egress → ingest-subnet</text>
+  <rect x="883" y="694" width="393" height="128" rx="10" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="883" y="694" width="393" height="40" rx="10" fill="#DBEAFE"/>
+  <rect x="883" y="722" width="393" height="12" fill="#DBEAFE"/>
+  <line x1="883" y1="734" x2="1276" y2="734" stroke="#1D4ED8" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="897" y="720" fill="#1E3A8A" font-size="16" font-weight="700">agent-api (RAG &amp; Control Plane)</text>
+  <rect x="1208" y="702" width="54" height="24" rx="12" fill="#1D4ED8"/>
+  <text x="1235.0" y="718.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">READ</text>
+  <text x="897" y="760" fill="#1E293B" font-size="15" font-weight="500">• Hybrid RRF search + LangGraph guards</text>
+  <text x="897" y="783" fill="#1E293B" font-size="15" font-weight="500">• AI provenance &amp; GDPR Art. 17 erasure</text>
+  <text x="897" y="806" fill="#1E293B" font-size="15" font-weight="500">• Direct VPC egress → agent-subnet</text>
+  <rect x="44" y="968" width="540" height="128" rx="10" fill="#F0FDFA" stroke="#0F766E" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="44" y="968" width="540" height="40" rx="10" fill="#CCFBF1"/>
+  <rect x="44" y="996" width="540" height="12" fill="#CCFBF1"/>
+  <line x1="44" y1="1008" x2="584" y2="1008" stroke="#0F766E" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="58" y="994" fill="#134E4A" font-size="17" font-weight="700">Isolated Subnets &amp; Deny-All FW</text>
+  <rect x="480" y="976" width="90" height="24" rx="12" fill="#0F766E"/>
+  <text x="525.0" y="992.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">VPC / FW</text>
+  <text x="58" y="1034" fill="#1E293B" font-size="15" font-weight="500">• Dedicated ingest &amp; agent /24 subnets (no 0.0.0.0/0)</text>
+  <text x="58" y="1057" fill="#B91C1C" font-size="15" font-weight="700">• East-West lateral movement blocked (deny-all FW)</text>
+  <text x="58" y="1080" fill="#1E293B" font-size="15" font-weight="500">• Logged TCP :443 egress allowlist to Google APIs</text>
+  <rect x="736" y="968" width="540" height="128" rx="10" fill="#F5F3FF" stroke="#6D28D9" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="736" y="968" width="540" height="40" rx="10" fill="#EDE9FE"/>
+  <rect x="736" y="996" width="540" height="12" fill="#EDE9FE"/>
+  <line x1="736" y1="1008" x2="1276" y2="1008" stroke="#6D28D9" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="750" y="994" fill="#4C1D95" font-size="17" font-weight="700">Private DNS, PSC &amp; VPC-SC</text>
+  <rect x="1163" y="976" width="99" height="24" rx="12" fill="#6D28D9"/>
+  <text x="1212.5" y="992.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">PSC / DNS</text>
+  <text x="750" y="1034" fill="#1E293B" font-size="15" font-weight="500">• Private DNS → restricted.googleapis.com VIP</text>
+  <text x="750" y="1057" fill="#1E293B" font-size="15" font-weight="500">• Regional Model Armor PSC endpoint + x509 override</text>
+  <text x="750" y="1080" fill="#1E293B" font-size="15" font-weight="500">• Optional VPC-SC perimeter (dry-run default)</text>
+  <rect x="44" y="1238" width="380" height="128" rx="10" fill="#EEF2FF" stroke="#4338CA" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="44" y="1238" width="380" height="40" rx="10" fill="#E0E7FF"/>
+  <rect x="44" y="1266" width="380" height="12" fill="#E0E7FF"/>
+  <line x1="44" y1="1278" x2="424" y2="1278" stroke="#4338CA" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="58" y="1264" fill="#312E81" font-size="16.5" font-weight="700">Identity Platform</text>
+  <rect x="362" y="1246" width="48" height="24" rx="12" fill="#4338CA"/>
+  <text x="386.0" y="1262.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">IDP</text>
+  <text x="58" y="1304" fill="#1E293B" font-size="15" font-weight="500">• Google OIDC default (anon/pw off)</text>
+  <text x="58" y="1327" fill="#1E293B" font-size="15" font-weight="500">• check_revoked &amp; domain allowlist</text>
+  <text x="58" y="1350" fill="#1E293B" font-size="15" font-weight="500">• RBAC claims &amp; DSAR user deletion</text>
+  <rect x="470" y="1238" width="380" height="128" rx="10" fill="#F5F3FF" stroke="#6D28D9" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="470" y="1238" width="380" height="40" rx="10" fill="#EDE9FE"/>
+  <rect x="470" y="1266" width="380" height="12" fill="#EDE9FE"/>
+  <line x1="470" y1="1278" x2="850" y2="1278" stroke="#6D28D9" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="484" y="1264" fill="#4C1D95" font-size="16.5" font-weight="700">Vertex AI</text>
+  <rect x="788" y="1246" width="48" height="24" rx="12" fill="#6D28D9"/>
+  <text x="812.0" y="1262.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">AI</text>
+  <text x="484" y="1304" fill="#1E293B" font-size="15" font-weight="500">• Regional Gemini (Flash / Pro / Lite)</text>
+  <text x="484" y="1327" fill="#1E293B" font-size="15" font-weight="500">• Regional embeddings for RAG vectors</text>
+  <text x="484" y="1350" fill="#1E293B" font-size="15" font-weight="500">• Enforced HarmBlock safety filters</text>
+  <rect x="896" y="1238" width="380" height="128" rx="10" fill="#ECFDF5" stroke="#047857" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="896" y="1238" width="380" height="40" rx="10" fill="#D1FAE5"/>
+  <rect x="896" y="1266" width="380" height="12" fill="#D1FAE5"/>
+  <line x1="896" y1="1278" x2="1276" y2="1278" stroke="#047857" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="910" y="1264" fill="#064E3B" font-size="16.5" font-weight="700">Cloud Storage + KMS</text>
+  <rect x="1208" y="1246" width="54" height="24" rx="12" fill="#047857"/>
+  <text x="1235.0" y="1262.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">CMEK</text>
+  <text x="910" y="1304" fill="#1E293B" font-size="15" font-weight="500">• Versioned ChromaDB + write locks</text>
+  <text x="910" y="1327" fill="#1E293B" font-size="15" font-weight="500">• 90-day rotating KMS CMEK · no raw PDFs</text>
+  <text x="910" y="1350" fill="#1E293B" font-size="15" font-weight="500">• Live &amp; noncurrent Art. 17 hard wipe</text>
+  <rect x="44" y="1424" width="598" height="128" rx="10" fill="#F5F3FF" stroke="#6D28D9" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="44" y="1424" width="598" height="40" rx="10" fill="#EDE9FE"/>
+  <rect x="44" y="1452" width="598" height="12" fill="#EDE9FE"/>
+  <line x1="44" y1="1464" x2="642" y2="1464" stroke="#6D28D9" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="58" y="1450" fill="#4C1D95" font-size="17" font-weight="700">Model Armor &amp; DLP</text>
+  <rect x="520" y="1432" width="108" height="24" rx="12" fill="#6D28D9"/>
+  <text x="574.0" y="1448.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">GUARDRAILS</text>
+  <text x="58" y="1490" fill="#1E293B" font-size="15" font-weight="500">• Regional policy template reached via Model Armor PSC</text>
+  <text x="58" y="1513" fill="#1E293B" font-size="15" font-weight="500">• Screens prompts, retrieved chunks (PI/URI drop) &amp; outputs</text>
+  <text x="58" y="1536" fill="#1E293B" font-size="15" font-weight="500">• Cloud DLP / Advanced SDP pre-embedding PII redaction</text>
+  <rect x="678" y="1424" width="598" height="128" rx="10" fill="#FDF2F8" stroke="#BE185D" stroke-width="2" filter="url(#card-shadow)"/>
+  <rect x="678" y="1424" width="598" height="40" rx="10" fill="#FCE7F3"/>
+  <rect x="678" y="1452" width="598" height="12" fill="#FCE7F3"/>
+  <line x1="678" y1="1464" x2="1276" y2="1464" stroke="#BE185D" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="692" y="1450" fill="#831843" font-size="17" font-weight="700">Observability &amp; SLOs</text>
+  <rect x="1214" y="1432" width="48" height="24" rx="12" fill="#BE185D"/>
+  <text x="1238.0" y="1448.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">OBS</text>
+  <text x="692" y="1490" fill="#1E293B" font-size="15" font-weight="500">• Non-blocking async Cloud Logging &amp; regional audit sink</text>
+  <text x="692" y="1513" fill="#1E293B" font-size="15" font-weight="500">• Batched Cloud Trace spans (single RPC per request)</text>
+  <text x="692" y="1536" fill="#1E293B" font-size="15" font-weight="500">• 10 metrics, dashboard, 5 alerts + channels &amp; 4 SLOs</text>
+  <polyline points="340,288 340,422" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-334155)"/>
+  <polyline points="980,288 980,338 508,338 508,422" fill="none" stroke="#BE185D" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4" marker-end="url(#arrow-be185d)"/>
+  <polyline points="584,486 736,486" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-start="url(#arrow-b45309)" marker-end="url(#arrow-b45309)"/>
+  <polyline points="460,550 460,586" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="860,550 860,586" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="355,586 1080,586" fill="none" stroke="#1D4ED8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="355,586 355,694" fill="none" stroke="#1D4ED8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-1d4ed8)"/>
+  <polyline points="660,586 660,694" fill="none" stroke="#1D4ED8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-1d4ed8)"/>
+  <polyline points="1080,586 1080,694" fill="none" stroke="#1D4ED8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-1d4ed8)"/>
+  <polyline points="660,822 660,860 370,860 370,968" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-0f766e)"/>
+  <polyline points="1080,822 1080,896 505,896 505,968" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-0f766e)"/>
+  <polyline points="584,1032 736,1032" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-0f766e)"/>
+  <polyline points="250,1096 250,1134" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="1006,1096 1006,1134" fill="none" stroke="#6D28D9" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="250,1134 1086,1134" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="360,1134 360,1238" fill="none" stroke="#4338CA" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-4338ca)"/>
+  <polyline points="447,1134 447,1424" fill="none" stroke="#6D28D9" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-6d28d9)"/>
+  <polyline points="660,1134 660,1238" fill="none" stroke="#6D28D9" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-6d28d9)"/>
+  <polyline points="873,1134 873,1424" fill="none" stroke="#BE185D" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-be185d)"/>
+  <polyline points="1086,1134 1086,1238" fill="none" stroke="#047857" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-047857)"/>
+  <circle cx="460" cy="586" r="3.8" fill="#B45309"/>
+  <circle cx="860" cy="586" r="3.8" fill="#B45309"/>
+  <circle cx="660" cy="586" r="3.8" fill="#1D4ED8"/>
+  <circle cx="360" cy="1134" r="3.8" fill="#4338CA"/>
+  <circle cx="447" cy="1134" r="3.8" fill="#6D28D9"/>
+  <circle cx="660" cy="1134" r="3.8" fill="#6D28D9"/>
+  <circle cx="873" cy="1134" r="3.8" fill="#BE185D"/>
+  <circle cx="1006" cy="1134" r="3.8" fill="#6D28D9"/>
+  <rect x="238.0" y="325.0" width="204" height="26" rx="7" fill="#FFFFFF" stroke="#334155" stroke-width="1.4"/>
+  <text x="340" y="342.8" text-anchor="middle" fill="#334155" font-size="13.5" font-weight="700">HTTPS :443 · Bearer JWT</text>
+  <rect x="629.0" y="325.0" width="266" height="26" rx="7" fill="#FFFFFF" stroke="#BE185D" stroke-width="1.4"/>
+  <text x="762" y="342.8" text-anchor="middle" fill="#BE185D" font-size="13.5" font-weight="700">5m Probes (frontend &amp; agent-api)</text>
+  <rect x="608.0" y="473.0" width="104" height="26" rx="7" fill="#FFFFFF" stroke="#B45309" stroke-width="1.4"/>
+  <text x="660" y="490.8" text-anchor="middle" fill="#B45309" font-size="13.5" font-weight="700">WAF Policy</text>
+  <rect x="332.0" y="603.0" width="46" height="26" rx="7" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.4"/>
+  <text x="355" y="620.8" text-anchor="middle" fill="#1D4ED8" font-size="13.5" font-weight="700">/*</text>
+  <rect x="601.0" y="603.0" width="118" height="26" rx="7" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.4"/>
+  <text x="660" y="620.8" text-anchor="middle" fill="#1D4ED8" font-size="13.5" font-weight="700">/api/ingest/*</text>
+  <rect x="1023.0" y="603.0" width="114" height="26" rx="7" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.4"/>
+  <text x="1080" y="620.8" text-anchor="middle" fill="#1D4ED8" font-size="13.5" font-weight="700">/api/agent/*</text>
+  <rect x="404.0" y="847.0" width="222" height="26" rx="7" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.4"/>
+  <text x="515" y="864.8" text-anchor="middle" fill="#0F766E" font-size="13.5" font-weight="700">Direct VPC → ingest-subnet</text>
+  <rect x="683.0" y="883.0" width="218" height="26" rx="7" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.4"/>
+  <text x="792" y="900.8" text-anchor="middle" fill="#0F766E" font-size="13.5" font-weight="700">Direct VPC → agent-subnet</text>
+  <rect x="614.0" y="1019.0" width="92" height="26" rx="7" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.4"/>
+  <text x="660" y="1036.8" text-anchor="middle" fill="#0F766E" font-size="13.5" font-weight="700">TCP :443</text>
+  <rect x="293.0" y="1151.0" width="134" height="26" rx="7" fill="#FFFFFF" stroke="#4338CA" stroke-width="1.4"/>
+  <text x="360" y="1168.8" text-anchor="middle" fill="#4338CA" font-size="13.5" font-weight="700">check_revoked</text>
+  <rect x="395.0" y="1382.0" width="104" height="26" rx="7" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.4"/>
+  <text x="447" y="1399.8" text-anchor="middle" fill="#6D28D9" font-size="13.5" font-weight="700">PSC · SDP</text>
+  <rect x="599.0" y="1151.0" width="122" height="26" rx="7" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.4"/>
+  <text x="660" y="1168.8" text-anchor="middle" fill="#6D28D9" font-size="13.5" font-weight="700">Vertex AI API</text>
+  <rect x="811.0" y="1382.0" width="124" height="26" rx="7" fill="#FFFFFF" stroke="#BE185D" stroke-width="1.4"/>
+  <text x="873" y="1399.8" text-anchor="middle" fill="#BE185D" font-size="13.5" font-weight="700">Logs &amp; Trace</text>
+  <rect x="1027.0" y="1151.0" width="118" height="26" rx="7" fill="#FFFFFF" stroke="#047857" stroke-width="1.4"/>
+  <text x="1086" y="1168.8" text-anchor="middle" fill="#047857" font-size="13.5" font-weight="700">GCS + CMEK</text>
+  <rect x="24" y="1584" width="1272" height="76" rx="10" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect x="38" y="1609" width="82" height="26" rx="6" fill="#1E293B"/>
+  <text x="79" y="1627" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="700">LEGEND</text>
+  <rect x="140" y="1600" width="20" height="15" rx="4" fill="#E2E8F0" stroke="#334155" stroke-width="1.8"/>
+  <text x="168" y="1612.5" fill="#0F172A" font-size="14" font-weight="600">Client / External</text>
+  <rect x="366" y="1600" width="20" height="15" rx="4" fill="#FEF3C7" stroke="#B45309" stroke-width="1.8"/>
+  <text x="394" y="1612.5" fill="#0F172A" font-size="14" font-weight="600">Edge LB / WAF</text>
+  <rect x="592" y="1600" width="20" height="15" rx="4" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.8"/>
+  <text x="620" y="1612.5" fill="#0F172A" font-size="14" font-weight="600">Cloud Run Gen2</text>
+  <rect x="818" y="1600" width="20" height="15" rx="4" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.8"/>
+  <text x="846" y="1612.5" fill="#0F172A" font-size="14" font-weight="600">VPC / Firewalls</text>
+  <rect x="1044" y="1600" width="20" height="15" rx="4" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1.8"/>
+  <text x="1072" y="1612.5" fill="#0F172A" font-size="14" font-weight="600">AI / Model Armor / PSC</text>
+  <rect x="140" y="1630" width="20" height="15" rx="4" fill="#E0E7FF" stroke="#4338CA" stroke-width="1.8"/>
+  <text x="168" y="1642.5" fill="#0F172A" font-size="14" font-weight="600">Identity / Auth</text>
+  <rect x="366" y="1630" width="20" height="15" rx="4" fill="#D1FAE5" stroke="#047857" stroke-width="1.8"/>
+  <text x="394" y="1642.5" fill="#0F172A" font-size="14" font-weight="600">GCS + KMS CMEK</text>
+  <rect x="592" y="1630" width="20" height="15" rx="4" fill="#FCE7F3" stroke="#BE185D" stroke-width="1.8"/>
+  <text x="620" y="1642.5" fill="#0F172A" font-size="14" font-weight="600">Observability</text>
+  <line x1="818" y1="1637.5" x2="840" y2="1637.5" stroke="#BE185D" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arrow-be185d)"/>
+  <text x="848" y="1642.5" fill="#0F172A" font-size="14" font-weight="600">Uptime Probe</text>
+  <circle cx="1054" cy="1637.5" r="8" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.8"/>
+  <line x1="1050" y1="1633.5" x2="1058" y2="1641.5" stroke="#B91C1C" stroke-width="2"/>
+  <line x1="1058" y1="1633.5" x2="1050" y2="1641.5" stroke="#B91C1C" stroke-width="2"/>
+  <text x="1072" y="1642.5" fill="#0F172A" font-size="14" font-weight="600">Blocked East-West</text>
 </svg>
