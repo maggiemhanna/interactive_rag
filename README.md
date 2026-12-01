@@ -20,26 +20,26 @@ Instead of combining unrelated documents into a single shared database, Interact
   - [3. Agentic RAG Architecture Pattern (Stateful LangGraph Pipeline)](#3-agentic-rag-architecture-pattern-stateful-langgraph-pipeline)
   - [4. Document Grounding & Inline Page Citations](#4-document-grounding--inline-page-citations)
 - [**Cloud Architecture & Production Engineering Layers**](#-cloud-architecture--production-engineering-layers)
-  - [**I/ Cloud Architecture & Multi-Tenant Foundation**](#i-cloud-architecture--multi-tenant-foundation)
+  - [**I. Cloud Architecture & Multi-Tenant Foundation**](#i-cloud-architecture--multi-tenant-foundation)
     - [1. Cloud Deployment (Cloud Architecture & Google Cloud Services Used)](#1-cloud-deployment-cloud-architecture--google-cloud-services-used)
     - [2. Multi-Tenant Persistence](#2-multi-tenant-persistence)
-  - [**II/ Operational Excellence**](#ii-operational-excellence)
+  - [**II. Operational Excellence**](#ii-operational-excellence)
     - [1. Infrastructure as Code (IaC)](#1-infrastructure-as-code-iac)
     - [2. CI/CD & Deployment](#2-cicd--deployment)
     - [3. Testing & Quality Engineering](#3-testing--quality-engineering)
-  - [**III/ Designing for Change**](#iii-designing-for-change)
+  - [**III. Designing for Change**](#iii-designing-for-change)
     - [1. Configuration Management](#1-configuration-management)
     - [2. Modularity & Abstraction](#2-modularity--abstraction)
-  - [**IV/ Performance & Cost Optimization**](#iv-performance--cost-optimization)
+  - [**IV. Performance & Cost Optimization**](#iv-performance--cost-optimization)
     - [1. Scalability & Elasticity](#1-scalability--elasticity)
     - [2. Resource Efficiency](#2-resource-efficiency)
-  - [**V/ Security, Privacy, and Compliance**](#v-security-privacy-and-compliance)
+  - [**V. Security, Privacy, and Compliance**](#v-security-privacy-and-compliance)
     - [1. Authentication & Authorization](#1-authentication--authorization)
     - [2. Infrastructure & Network Security](#2-infrastructure--network-security)
     - [3. Data Protection & Privacy](#3-data-protection--privacy)
     - [4. AI-Specific Security](#4-ai-specific-security)
     - [5. Compliance & Governance](#5-compliance--governance)
-  - [**VI/ Reliability & Resilience**](#vi-reliability--resilience)
+  - [**VI. Reliability & Resilience**](#vi-reliability--resilience)
     - [1. Observability](#1-observability)
     - [2. Graceful Degradation](#2-graceful-degradation)
     - [3. Availability Design](#3-availability-design)
@@ -73,9 +73,11 @@ Instead of combining unrelated documents into a single shared database, Interact
 - **Sequential Batched Vector Indexing:** Redacted text chunks are converted into embeddings and written into the target ChromaDB collection sequentially in batches of 100 chunks per operation (offloaded via `asyncio.to_thread` so `/health` stays responsive) and persisted to CMEK-encrypted Google Cloud Storage.  
   — *Implemented in [`src/ingest/service.py`](src/ingest/service.py) & [`src/ingest/routes.py`](src/ingest/routes.py)*
 
-![Document Ingestion, Pre-Embedding PII Redaction, KMS CMEK & GDPR Art. 17 Erasure](docs/diagrams/ingestion-pii-encryption-flow.svg)
-
-*Editable Draw.io source: [`docs/diagrams/ingestion-pii-encryption-flow.drawio`](docs/diagrams/ingestion-pii-encryption-flow.drawio)*
+<p align="center">
+  <img src="docs/diagrams/ingestion-pii-encryption-flow.svg" alt="Document Ingestion, Pre-Embedding PII Redaction, KMS CMEK &amp; GDPR Art. 17 Erasure" />
+  <br />
+  <em>Editable Draw.io source: <a href="docs/diagrams/ingestion-pii-encryption-flow.drawio"><code>docs/diagrams/ingestion-pii-encryption-flow.drawio</code></a></em>
+</p>
 
 ### 2. Embedding Models, Hybrid Search & Domain-Scoped Vector Databases
 - **Vertex AI Dense Vector Embeddings:** Document chunks (during upload) and user questions (during search) are converted into numerical semantic vectors using Google Cloud Vertex AI embedding models (`gemini-embedding-001` by default, `text-embedding-004`, or `text-embedding-005`).  
@@ -114,9 +116,11 @@ Instead of combining unrelated documents into a single shared database, Interact
   — *Implemented in [`src/agent/service.py`](src/agent/service.py)*  
   — *Called in [`src/agent/routes.py`](src/agent/routes.py)*
 
-![Zero-Trust Auth & Hardened Agentic RAG Request Sequence](docs/diagrams/auth-request-sequence.svg)
-
-*Editable Draw.io source: [`docs/diagrams/auth-request-sequence.drawio`](docs/diagrams/auth-request-sequence.drawio)*
+<p align="center">
+  <img src="docs/diagrams/auth-request-sequence.svg" alt="Zero-Trust Auth &amp; Hardened Agentic RAG Request Sequence" />
+  <br />
+  <em>Editable Draw.io source: <a href="docs/diagrams/auth-request-sequence.drawio"><code>docs/diagrams/auth-request-sequence.drawio</code></a></em>
+</p>
 
 ### 4. Document Grounding & Inline Page Citations
 - **Human-Readable Page Number Normalization:** PDF readers internally number pages starting at 0, which causes off-by-one confusion when cited directly. Before chunks are shown to the AI model, page numbers are converted into human-readable 1-based page numbers (`p.1`, `p.2`, ...) paired with the source filename.  
@@ -160,15 +164,17 @@ InteractiveRAG is engineered for reproducible deployment on **Google Cloud Platf
 
 ---
 
-## I/ Cloud Architecture & Multi-Tenant Foundation
+## I. Cloud Architecture & Multi-Tenant Foundation
 
 ### 1. Cloud Deployment (Cloud Architecture & Google Cloud Services Used)
 
 InteractiveRAG is deployed as a serverless, single-region, private-networked architecture on **Google Cloud Platform (GCP)**. External browser and API requests enter through a single global front door protected by **Cloud Armor WAF** and are routed by URL path to serverless Cloud Run microservices that communicate with managed Google Cloud AI, KMS, storage, identity, security, and observability services over Google's private internal network (`restricted.googleapis.com` and Regional Private Service Connect).
 
-![InteractiveRAG — Hardened Multi-Tenant GCP Architecture](docs/diagrams/architecture-overview.svg)
-
-*Editable Draw.io source: [`docs/diagrams/architecture-overview.drawio`](docs/diagrams/architecture-overview.drawio)*
+<p align="center">
+  <img src="docs/diagrams/architecture-overview.svg" alt="InteractiveRAG — Hardened Multi-Tenant GCP Architecture" />
+  <br />
+  <em>Editable Draw.io source: <a href="docs/diagrams/architecture-overview.drawio"><code>docs/diagrams/architecture-overview.drawio</code></a></em>
+</p>
 
 - **1.1 End-to-End Cloud Architecture & Path-Based Request Routing**
   - **Path-Based Routing to Serverless Microservices:** A single Global External Application Load Balancer (protected by Cloud Armor security policies) routes incoming requests by URL path across three serverless backend groups without exposing individual container URLs:
@@ -271,7 +277,7 @@ Multiple users can sign in and use the cloud platform simultaneously—each pers
 
 ---
 
-## II/ [OPERATIONAL EXCELLENCE]
+## II. [OPERATIONAL EXCELLENCE]
 
 ### 1. Infrastructure as Code (IaC)
 
@@ -399,7 +405,7 @@ Quality, security, OpenAPI contract fidelity, and multi-tenant isolation are ver
 
 ---
 
-## III/ [DESIGNING FOR CHANGE]
+## III. [DESIGNING FOR CHANGE]
 
 ### 1. Configuration Management
 
@@ -480,7 +486,7 @@ The backend is architected around clean package boundaries, versioned OpenAPI 3.
 
 ---
 
-## IV/ [PERFORMANCE & COST OPTIMIZATION]
+## IV. [PERFORMANCE & COST OPTIMIZATION]
 
 > *Splitting Performance & Cost Optimization into two dedicated layers—**1. Scalability & Elasticity** (how the platform isolates workloads, scales horizontally, reserves subnet IP headroom, and parallelizes/async-offloads I/O) and **2. Resource Efficiency** (how the platform right-sizes compute, scales to zero, reuses warm caches, bounds RAM usage, and minimizes storage/network overhead)—separates capacity scaling concerns from cost and resource optimization.*
 
@@ -556,7 +562,7 @@ Compute, memory, storage, and network bandwidth are optimized so idle infrastruc
 
 ---
 
-## V/ [SECURITY, PRIVACY, AND COMPLIANCE]
+## V. [SECURITY, PRIVACY, AND COMPLIANCE]
 
 ### 1. Authentication & Authorization
 
@@ -615,9 +621,11 @@ Identity and access controls enforce zero trust across both cloud IAM (custom le
 
 External traffic passes through Cloud Armor WAF at the Load Balancer edge and is blocked from hitting Cloud Run directly, while backend containers execute inside a zero-internet VPC governed by explicit default-deny/allow firewalls, `restricted.googleapis.com` routing, Regional PSC, and optional VPC Service Controls:
 
-![Network Perimeter, Cloud Armor WAF, Zero-Internet VPC, Firewalls & VPC-SC Topology](docs/diagrams/network-waf-vpcsc-topology.svg)
-
-*Editable Draw.io source: [`docs/diagrams/network-waf-vpcsc-topology.drawio`](docs/diagrams/network-waf-vpcsc-topology.drawio)*
+<p align="center">
+  <img src="docs/diagrams/network-waf-vpcsc-topology.svg" alt="Network Perimeter, Cloud Armor WAF, Zero-Internet VPC, Firewalls &amp; VPC-SC Topology" />
+  <br />
+  <em>Editable Draw.io source: <a href="docs/diagrams/network-waf-vpcsc-topology.drawio"><code>docs/diagrams/network-waf-vpcsc-topology.drawio</code></a></em>
+</p>
 
 - **2.1 Cloud Armor Edge WAF & Edge Cache Isolation**
   - **Cloud Armor WAF Policies on All Three Backend Services:** `modules/security` provisions two `CLOUD_ARMOR` policies (`waf` for `frontend_backend` and `agent_backend`; `ingest_waf` for `ingest_backend` with a binary multipart body carve-out on `/api/ingest`) enforcing 9 OWASP CRS v3.3 rules at `sensitivity = 1`, per-IP rate limiting (`deny(429)`), `json_parsing = "STANDARD"`, `log_level = "VERBOSE"`, and optional Layer-7 Adaptive Protection.  
@@ -746,7 +754,7 @@ Enterprise governance controls ensure single-region residency, non-blocking SHA-
 
 ---
 
-## VI/ [RELIABILITY & RESILIENCE]
+## VI. [RELIABILITY & RESILIENCE]
 
 ### 1. Observability
 

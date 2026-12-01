@@ -85,9 +85,11 @@ To keep the deployment and persistence architecture cost-effective, fast, and re
 
 ## 4. End-to-End Architecture Overview Diagram
 
-![InteractiveRAG — Hardened Multi-Tenant GCP Architecture](diagrams/architecture-overview.svg)
-
-*Editable Draw.io source: [`docs/diagrams/architecture-overview.drawio`](diagrams/architecture-overview.drawio)*
+<p align="center">
+  <img src="diagrams/architecture-overview.svg" alt="InteractiveRAG — Hardened Multi-Tenant GCP Architecture" />
+  <br />
+  <em>Editable Draw.io source: <a href="diagrams/architecture-overview.drawio"><code>docs/diagrams/architecture-overview.drawio</code></a></em>
+</p>
 
 ---
 

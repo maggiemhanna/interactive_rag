@@ -114,15 +114,19 @@ To provide comprehensive protection across the RAG pipeline while relying on man
 
 ### Zero-Trust Auth & Hardened Agentic RAG Request Sequence
 
-![Zero-Trust Auth & Hardened Agentic RAG Request Sequence](diagrams/auth-request-sequence.svg)
-
-*Editable Draw.io source: [`docs/diagrams/auth-request-sequence.drawio`](diagrams/auth-request-sequence.drawio)*
+<p align="center">
+  <img src="diagrams/auth-request-sequence.svg" alt="Zero-Trust Auth &amp; Hardened Agentic RAG Request Sequence" />
+  <br />
+  <em>Editable Draw.io source: <a href="diagrams/auth-request-sequence.drawio"><code>docs/diagrams/auth-request-sequence.drawio</code></a></em>
+</p>
 
 ### Pre-Embedding Ingestion PII Redaction, CMEK & Erasure Flow
 
-![Document Ingestion, Pre-Embedding PII Redaction, KMS CMEK & GDPR Art. 17 Erasure](diagrams/ingestion-pii-encryption-flow.svg)
-
-*Editable Draw.io source: [`docs/diagrams/ingestion-pii-encryption-flow.drawio`](diagrams/ingestion-pii-encryption-flow.drawio)*
+<p align="center">
+  <img src="diagrams/ingestion-pii-encryption-flow.svg" alt="Document Ingestion, Pre-Embedding PII Redaction, KMS CMEK &amp; GDPR Art. 17 Erasure" />
+  <br />
+  <em>Editable Draw.io source: <a href="diagrams/ingestion-pii-encryption-flow.drawio"><code>docs/diagrams/ingestion-pii-encryption-flow.drawio</code></a></em>
+</p>
 
 ---
 

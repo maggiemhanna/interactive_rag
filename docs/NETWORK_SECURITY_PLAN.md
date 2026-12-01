@@ -92,9 +92,11 @@ To achieve defense-in-depth network isolation without adding always-on NAT gatew
 
 ## 4. Network Perimeter, WAF & VPC-SC Topology Diagram
 
-![Network Perimeter, Cloud Armor WAF, Zero-Internet VPC, Firewalls & VPC-SC Topology](diagrams/network-waf-vpcsc-topology.svg)
-
-*Editable Draw.io source: [`docs/diagrams/network-waf-vpcsc-topology.drawio`](diagrams/network-waf-vpcsc-topology.drawio)*
+<p align="center">
+  <img src="diagrams/network-waf-vpcsc-topology.svg" alt="Network Perimeter, Cloud Armor WAF, Zero-Internet VPC, Firewalls &amp; VPC-SC Topology" />
+  <br />
+  <em>Editable Draw.io source: <a href="diagrams/network-waf-vpcsc-topology.drawio"><code>docs/diagrams/network-waf-vpcsc-topology.drawio</code></a></em>
+</p>
 
 ---
 

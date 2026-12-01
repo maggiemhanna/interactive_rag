@@ -118,9 +118,11 @@ The table below distinguishes foundational scaling mechanisms from the elasticit
 
 ## 4. End-to-End Scalable Architecture Diagram
 
-![InteractiveRAG — Hardened Multi-Tenant GCP Architecture](diagrams/architecture-overview.svg)
-
-*Editable Draw.io source: [`docs/diagrams/architecture-overview.drawio`](diagrams/architecture-overview.drawio)*
+<p align="center">
+  <img src="diagrams/architecture-overview.svg" alt="InteractiveRAG — Hardened Multi-Tenant GCP Architecture" />
+  <br />
+  <em>Editable Draw.io source: <a href="diagrams/architecture-overview.drawio"><code>docs/diagrams/architecture-overview.drawio</code></a></em>
+</p>
 
 ---
 

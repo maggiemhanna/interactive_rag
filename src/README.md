@@ -91,9 +91,11 @@ Both microservices publish deterministic OpenAPI 3.1 contracts (`docs/openapi/in
 
 ### Ingestion & Privacy Flow Diagram
 
-![Document Ingestion, Pre-Embedding PII Redaction, KMS CMEK & GDPR Art. 17 Erasure](../docs/diagrams/ingestion-pii-encryption-flow.svg)
-
-*Editable Draw.io source: [`docs/diagrams/ingestion-pii-encryption-flow.drawio`](../docs/diagrams/ingestion-pii-encryption-flow.drawio)*
+<p align="center">
+  <img src="../docs/diagrams/ingestion-pii-encryption-flow.svg" alt="Document Ingestion, Pre-Embedding PII Redaction, KMS CMEK &amp; GDPR Art. 17 Erasure" />
+  <br />
+  <em>Editable Draw.io source: <a href="../docs/diagrams/ingestion-pii-encryption-flow.drawio"><code>docs/diagrams/ingestion-pii-encryption-flow.drawio</code></a></em>
+</p>
 
 ### API Endpoints Reference (`http://localhost:8000`)
 
@@ -155,9 +157,11 @@ curl -X POST "http://localhost:8000/ingest" \
 
 ### Auth & Agentic RAG Request Sequence Diagram
 
-![Zero-Trust Auth & Hardened Agentic RAG Request Sequence](../docs/diagrams/auth-request-sequence.svg)
-
-*Editable Draw.io source: [`docs/diagrams/auth-request-sequence.drawio`](../docs/diagrams/auth-request-sequence.drawio)*
+<p align="center">
+  <img src="../docs/diagrams/auth-request-sequence.svg" alt="Zero-Trust Auth &amp; Hardened Agentic RAG Request Sequence" />
+  <br />
+  <em>Editable Draw.io source: <a href="../docs/diagrams/auth-request-sequence.drawio"><code>docs/diagrams/auth-request-sequence.drawio</code></a></em>
+</p>
 
 ### LangGraph Agent Workflow
 - **`input_guard` (`graph.py`)**: Screens the latest user turn via Model Armor (`screen_user_prompt`) before any LLM call.

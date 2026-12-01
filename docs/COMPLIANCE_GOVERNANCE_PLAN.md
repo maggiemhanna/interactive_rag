@@ -100,9 +100,11 @@ To keep the governance layer practical, maintainable, and aligned with cloud sec
 
 ## 4. Ingestion, Encryption & GDPR Erasure Flow Diagram
 
-![Document Ingestion, Pre-Embedding PII Redaction, KMS CMEK & GDPR Art. 17 Erasure](diagrams/ingestion-pii-encryption-flow.svg)
-
-*Editable Draw.io source: [`docs/diagrams/ingestion-pii-encryption-flow.drawio`](diagrams/ingestion-pii-encryption-flow.drawio)*
+<p align="center">
+  <img src="diagrams/ingestion-pii-encryption-flow.svg" alt="Document Ingestion, Pre-Embedding PII Redaction, KMS CMEK &amp; GDPR Art. 17 Erasure" />
+  <br />
+  <em>Editable Draw.io source: <a href="diagrams/ingestion-pii-encryption-flow.drawio"><code>docs/diagrams/ingestion-pii-encryption-flow.drawio</code></a></em>
+</p>
 
 ---
 

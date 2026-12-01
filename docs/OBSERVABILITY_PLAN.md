@@ -94,9 +94,11 @@ To keep the observability layer lightweight, privacy-safe, and compatible with o
 
 ## 4. Request Trace & Telemetry Sequence Diagram
 
-![Zero-Trust Auth & Hardened Agentic RAG Request Sequence](diagrams/auth-request-sequence.svg)
-
-*Editable Draw.io source: [`docs/diagrams/auth-request-sequence.drawio`](diagrams/auth-request-sequence.drawio)*
+<p align="center">
+  <img src="diagrams/auth-request-sequence.svg" alt="Zero-Trust Auth &amp; Hardened Agentic RAG Request Sequence" />
+  <br />
+  <em>Editable Draw.io source: <a href="diagrams/auth-request-sequence.drawio"><code>docs/diagrams/auth-request-sequence.drawio</code></a></em>
+</p>
 
 ---
 
