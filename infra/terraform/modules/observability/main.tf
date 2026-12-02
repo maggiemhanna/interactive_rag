@@ -10,6 +10,9 @@ locals {
   metric_prefix            = "${var.app_name}-${var.environment}"
   cloud_run_service_filter = "(resource.label.service_name=\"${var.ingest_service_name}\" OR resource.label.service_name=\"${var.agent_service_name}\" OR resource.label.service_name=\"${var.frontend_service_name}\")"
 
+  # Cloud Logging uses plural `resource.labels.*` (unlike Cloud Monitoring's singular `resource.label.*`).
+  cloud_run_log_service_filter = "(resource.labels.service_name=\"${var.ingest_service_name}\" OR resource.labels.service_name=\"${var.agent_service_name}\" OR resource.labels.service_name=\"${var.frontend_service_name}\")"
+
   alert_notification_channel_ids = distinct(concat(
     [for c in google_monitoring_notification_channel.email : c.name],
     [for c in google_monitoring_notification_channel.pubsub : c.name],
@@ -51,7 +54,7 @@ resource "google_logging_project_sink" "observability_sink" {
   name        = "${var.app_name}-observability-sink-${var.environment}"
   description = "Copies InteractiveRAG (${var.environment}) AI telemetry and service Cloud Run logs into the regional observability bucket."
   destination = "logging.googleapis.com/projects/${var.project_id}/locations/${var.region}/buckets/${google_logging_project_bucket_config.observability_telemetry.bucket_id}"
-  filter      = "logName=\"${local.telemetry_log_full_name}\" OR (resource.type=\"cloud_run_revision\" AND ${local.cloud_run_service_filter} AND (logName=\"projects/${var.project_id}/logs/run.googleapis.com%2Fstdout\" OR logName=\"projects/${var.project_id}/logs/run.googleapis.com%2Fstderr\"))"
+  filter      = "logName=\"${local.telemetry_log_full_name}\" OR (resource.type=\"cloud_run_revision\" AND ${local.cloud_run_log_service_filter} AND (logName=\"projects/${var.project_id}/logs/run.googleapis.com%2Fstdout\" OR logName=\"projects/${var.project_id}/logs/run.googleapis.com%2Fstderr\"))"
 
   depends_on = [
     google_logging_project_bucket_config.observability_telemetry,

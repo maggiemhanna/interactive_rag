@@ -17,7 +17,8 @@ steps:
       - |
         if [ "${_TF_ACTION}" = "plan" ] || [ "${_TF_ACTION}" = "apply" ]; then
           if [ -z "${_TF_TARGET}" ]; then
-            python3 infra/scripts/check_region_policy.py --project="${_PROJECT_ID}" --region="${_REGION}"
+            PY_BIN="$$(command -v python3 2>/dev/null || gcloud info --format='value(basic.python_location)')"
+            "$${PY_BIN}" infra/scripts/check_region_policy.py --project="${_PROJECT_ID}" --region="${_REGION}"
           fi
         fi
 
@@ -42,6 +43,11 @@ steps:
 
         case "${_TF_ACTION}" in
           plan|apply)
+            if [ -z "$${TARGET_ARG}" ] || [ "${_TF_TARGET}" = "google_artifact_registry_repository.docker_repo" ]; then
+              if ! terraform state list 2>/dev/null | grep -Eq '^google_artifact_registry_repository\.docker_repo(\[0\])?$$'; then
+                terraform import -input=false $${VAR_ARGS} 'google_artifact_registry_repository.docker_repo[0]' "projects/${_PROJECT_ID}/locations/${_REGION}/repositories/${_APP_NAME}-repo" || true
+              fi
+            fi
             if [ -z "$${TARGET_ARG}" ]; then
               if ! terraform state list 2>/dev/null | grep -Eq '^(module\.auth\.)?google_identity_platform_config\.auth(\[0\])?$$'; then
                 terraform import -input=false $${VAR_ARGS} 'module.auth.google_identity_platform_config.auth[0]' "projects/${_PROJECT_ID}/config" || true

@@ -236,6 +236,17 @@ bootstrap: check-project ## Enable seed APIs, create GCS Terraform state bucket,
 	@echo "==> Provisioning Artifact Registry repository ($(REPO_NAME)) via Terraform ($(TF_MODE))..."
 	@if [ "$(TF_MODE)" = "local" ]; then \
 		$(MAKE) tf-init; \
+		if ! GOOGLE_OAUTH_ACCESS_TOKEN="$$(gcloud auth print-access-token)" terraform -chdir=$(TF_DIR) state list 2>/dev/null | grep -Eq '^google_artifact_registry_repository\.docker_repo(\[0\])?$$'; then \
+			GOOGLE_OAUTH_ACCESS_TOKEN="$$(gcloud auth print-access-token)" \
+			terraform -chdir=$(TF_DIR) import -input=false \
+				-var="project_id=$(PROJECT_ID)" \
+				-var="region=$(REGION)" \
+				-var="app_name=$(APP_NAME)" \
+				-var="environment=$(ENV)" \
+				-var="image_tag=$(IMAGE_TAG)" \
+				'google_artifact_registry_repository.docker_repo[0]' \
+				"projects/$(PROJECT_ID)/locations/$(REGION)/repositories/$(REPO_NAME)" || true; \
+		fi; \
 		GOOGLE_OAUTH_ACCESS_TOKEN="$$(gcloud auth print-access-token)" \
 		terraform -chdir=$(TF_DIR) apply \
 			-target=google_artifact_registry_repository.docker_repo \

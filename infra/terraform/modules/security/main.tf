@@ -7,7 +7,7 @@ locals {
   _apis_anchor = length(var.apis_enabled)
 
   # Multipart PDF binary upload exclusion for /api/ingest/* on body-inspecting OWASP rules.
-  ingest_multipart_guard = "!(request.path.startsWith('/api/ingest') && 'content-type' in request.headers && request.headers['content-type'].matches('(?i)^multipart/form-data'))"
+  ingest_multipart_guard = "!(request.path.startsWith('/api/ingest') && has(request.headers['content-type']) && request.headers['content-type'].matches('(?i)^multipart/form-data'))"
 
   owasp_waf_rules = {
     sqli = {
