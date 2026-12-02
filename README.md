@@ -140,27 +140,27 @@ Instead of combining unrelated documents into a single shared database, Interact
 
 ## 🏗 Cloud Architecture & Production Engineering Layers
 
-InteractiveRAG is engineered for reproducible deployment on **Google Cloud Platform (GCP)** across **6 architectural domains (`I`–`VI`) and 17 defense-in-depth engineering layers**, verified by the automated test, OpenAPI contract, and policy suites in [`tests/`](tests/) and [`infra/scripts/`](infra/scripts/):
+InteractiveRAG is engineered for reproducible deployment on **Google Cloud Platform (GCP)** across **6 architectural domains (`I`–`VI`) and 17 defense-in-depth engineering layers**, verified by the automated tests, OpenAPI contract checks, and security policy gates in [`tests/`](tests/) and [`infra/scripts/`](infra/scripts/):
 
 | Domain | Layer | Pillars & Focus Areas |
 | :--- | :--- | :--- |
-| [**I. Cloud Architecture & Multi-Tenant Foundation**](#i-cloud-architecture--multi-tenant-foundation) | [**1. Cloud Deployment**](#1-cloud-deployment-cloud-architecture--google-cloud-services-used) | End-to-end Google Cloud request routing topology across a 10-module Terraform DAG and inventory of managed compute, AI, KMS/storage, identity, WAF/VPC-SC, CI/CD & observability services |
-| [**I. Cloud Architecture & Multi-Tenant Foundation**](#i-cloud-architecture--multi-tenant-foundation) | [**2. Multi-Tenant Persistence**](#2-multi-tenant-persistence) | Per-user Chroma vector + SQLite FTS5 sidecar database (`chroma/`, `fts/`), opt-in PDF archive & `workspace_id`/`MEMORY_TTL_SECONDS` conversation memory isolation, authoritative GCS snapshot sync, and distributed `write.lock` locks |
-| [**II. Operational Excellence**](#ii-operational-excellence) | [**1. Infrastructure as Code (IaC)**](#1-infrastructure-as-code-iac) | 6-level acyclic 10-module Terraform DAG, zero-downtime `moved`/`removed` state migrations, remote versioned GCS state, Cloud Build Terraform runner (`1.11.4`), and cross-env parity |
-| [**II. Operational Excellence**](#ii-operational-excellence) | [**2. CI/CD & Deployment**](#2-cicd--deployment) | Automated bootstrap/build/policy-gate/deploy/OAuth pipeline, Cloud Build static policy + `unittest discover` gates before image push, HTTP probe-gated Cloud Run rollouts, and Git-SHA rollbacks |
-| [**II. Operational Excellence**](#ii-operational-excellence) | [**3. Testing & Quality Engineering**](#3-testing--quality-engineering) | Discoverable `tests/test_*.py` suites (`make test`), OpenAPI contract verification (`tests/test_openapi.py`, `make check-openapi`), live smoke scripts, recursive HCL policy checks & mutation testing |
-| [**III. Designing for Change**](#iii-designing-for-change) | [**1. Configuration Management**](#1-configuration-management) | Externalized backend `.env.example` & Terraform variables, startup frontend `/env-config.js` generation (including auth UI toggles), cloud vs. local separation, and runtime/IaC feature flags |
-| [**III. Designing for Change**](#iii-designing-for-change) | [**2. Modularity & Abstraction**](#2-modularity--abstraction) | Loose coupling across 4 domain packages + shared core, typed Pydantic OpenAPI contracts (`ingest-api` & `agent-api`), swappable LLM/embedding catalogs, and dependency injection |
-| [**IV. Performance & Cost Optimization**](#iv-performance--cost-optimization) | [**1. Scalability & Elasticity**](#1-scalability--elasticity) | Workload-isolated microservices (`ingest-api` w/ `asyncio.to_thread` vs. `agent-api`), autoscaling & concurrency ceilings, `/24` subnets, parallel DLP threads & async audit/telemetry/trace queues |
-| [**IV. Performance & Cost Optimization**](#iv-performance--cost-optimization) | [**2. Resource Efficiency**](#2-resource-efficiency) | Per-service CPU/RAM right-sizing, scale-to-zero (`ingest-api` excluded from synthetic probes), session affinity & `version.json` cache reuse, `/tmp` LRU eviction, `_Default` sink exclusions, and MD5 delta & lifecycle rules |
-| [**V. Security, Privacy, and Compliance**](#v-security-privacy-and-compliance) | [**1. Authentication & Authorization**](#1-authentication--authorization) | Dedicated SAs & custom `backend_identity_operator` role, Google OIDC default, out-of-band `configure_google_idp.py` (zero secrets in `.tfstate`), `AUTH_CHECK_REVOKED=true`, domain allowlist & RBAC (`viewer`/`user`/`admin`) |
-| [**V. Security, Privacy, and Compliance**](#v-security-privacy-and-compliance) | [**2. Infrastructure & Network Security**](#2-infrastructure--network-security) | Cloud Armor WAF (OWASP CRS v33 + rate limit + ingest carve-out), internal-only Cloud Run ingress, zero-internet VPC, explicit deny-all/allow VPC firewalls, `restricted.googleapis.com`, PSC & toggleable VPC-SC |
-| [**V. Security, Privacy, and Compliance**](#v-security-privacy-and-compliance) | [**3. Data Protection & Privacy**](#3-data-protection--privacy) | TLS edge + internal backbone encryption, regional 90-day rotating Cloud KMS CMEK on GCS, `ARCHIVE_UPLOADS_TO_GCS=false` default, ephemeral `/tmp` RAM disk, 4-tier segregation & secret-free `.tfstate` |
-| [**V. Security, Privacy, and Compliance**](#v-security-privacy-and-compliance) | [**4. AI-Specific Security**](#4-ai-specific-security) | Three-stage Model Armor + Cloud DLP (pre-embedding page PII redaction, `sanitize_user_prompt` retrieved-chunk quarantine + XML spotlighting, output redaction), model allowlists, upload/query ceilings & refusal fallbacks |
-| [**V. Security, Privacy, and Compliance**](#v-security-privacy-and-compliance) | [**5. Compliance & Governance**](#5-compliance--governance) | Single-region residency & live Org Policy verification, non-blocking async SHA-256 audit stream + Data Access logs (`_Default`-excluded), GDPR Art. 15/17 full erasure (Identity account + `workspace_id` memory invalidation), EU AI Act provenance & quotas |
-| [**VI. Reliability & Resilience**](#vi-reliability--resilience) | [**1. Observability**](#1-observability) | Structured JSON logs & correlation, 10 env-scoped metrics (`_Default`-excluded telemetry), 12-widget service-filtered dashboard, Alert Notification Channels, cached batched Cloud Trace (`batch_write_spans`) & async AI telemetry queue |
-| [**VI. Reliability & Resilience**](#vi-reliability--resilience) | [**2. Graceful Degradation**](#2-graceful-degradation) | FTS5-to-dense search & bounded-agent fallbacks, mid-stream SSE error recovery, `queue.Full`/API stdout fallbacks, `403`/`503` auth isolation, exponential jitter locks & stale-lock crash recovery |
-| [**VI. Reliability & Resilience**](#vi-reliability--resilience) | [**3. Availability Design**](#3-availability-design) | Explicit Cloud Run HTTP `startup_probe` & `liveness_probe` blocks, async `/health` & `/healthz`, collection-bound model consistency, Hybrid Prod Uptime Checks (`frontend` + `agent_api`, 300s, 3 checker regions) & 28-day SLO burn alerts |
+| [**I. Cloud Architecture & Multi-Tenant Foundation**](#i-cloud-architecture--multi-tenant-foundation) | [**1. Cloud Deployment**](#1-cloud-deployment-cloud-architecture--google-cloud-services-used) | End-to-end Google Cloud request routing across a 10-module Terraform stack and full inventory of managed compute, AI, encryption, storage, identity, network, build, and monitoring services |
+| [**I. Cloud Architecture & Multi-Tenant Foundation**](#i-cloud-architecture--multi-tenant-foundation) | [**2. Multi-Tenant Persistence**](#2-multi-tenant-persistence) | Per-user vector and keyword search databases, opt-in raw PDF archiving, cross-instance conversation memory invalidation with 30-minute idle cleanup, atomic Cloud Storage snapshots, and distributed write locks |
+| [**II. Operational Excellence**](#ii-operational-excellence) | [**1. Infrastructure as Code (IaC)**](#1-infrastructure-as-code-iac) | Cycle-free 10-module Terraform layout, zero-downtime state migrations, remote versioned Cloud Storage state, automated local or Cloud Build execution, and development-to-production parity |
+| [**II. Operational Excellence**](#ii-operational-excellence) | [**2. CI/CD & Deployment**](#2-cicd--deployment) | One-command project bootstrap, policy and unit-test gates before container push, live regional Organization Policy checks, probe-gated Cloud Run rollouts, and Git-commit rollbacks |
+| [**II. Operational Excellence**](#ii-operational-excellence) | [**3. Testing & Quality Engineering**](#3-testing--quality-engineering) | Discoverable automated unit and integration suites, OpenAPI schema drift checks, manual live smoke scripts, recursive security policy scans, and fault-injection mutation tests |
+| [**III. Designing for Change**](#iii-designing-for-change) | [**1. Configuration Management**](#1-configuration-management) | Externalized backend settings and validated Terraform variables, startup web configuration generation (including sign-in UI toggles), cloud vs. local mode detection, and operational feature flags |
+| [**III. Designing for Change**](#iii-designing-for-change) | [**2. Modularity & Abstraction**](#2-modularity--abstraction) | Clean separation across four backend packages and shared platform services, strict OpenAPI 3.1 contracts, swappable AI chat and embedding models, and testable dependency injection |
+| [**IV. Performance & Cost Optimization**](#iv-performance--cost-optimization) | [**1. Scalability & Elasticity**](#1-scalability--elasticity) | Isolated ingestion and interactive microservices, tuned autoscaling and `/24` private subnets, parallel privacy-screening thread pools, and non-blocking log/trace queues |
+| [**IV. Performance & Cost Optimization**](#iv-performance--cost-optimization) | [**2. Resource Efficiency**](#2-resource-efficiency) | Workload right-sizing, scale-to-zero idle billing (keeping heavy ingestion unprobed), sticky sessions with version-checked cache reuse, bounded RAM eviction, default log-bucket exclusions, and checksum delta uploads |
+| [**V. Security, Privacy, and Compliance**](#v-security-privacy-and-compliance) | [**1. Authentication & Authorization**](#1-authentication--authorization) | Dedicated least-privilege service accounts, Google Sign-In default, out-of-band OAuth setup with zero secrets in state, live token revocation checks, domain allowlists, and role-based access control |
+| [**V. Security, Privacy, and Compliance**](#v-security-privacy-and-compliance) | [**2. Infrastructure & Network Security**](#2-infrastructure--network-security) | Cloud Armor web firewall (OWASP rules, rate limits, and upload exception), internal-only Cloud Run access, zero-internet private VPC, explicit deny-all firewalls, private Google APIs, and optional VPC Service Controls |
+| [**V. Security, Privacy, and Compliance**](#v-security-privacy-and-compliance) | [**3. Data Protection & Privacy**](#3-data-protection--privacy) | HTTPS edge and private-backbone encryption, 90-day rotating customer-managed KMS storage encryption, default-off raw PDF storage, RAM-backed scratch folders, four-tier data classification, and secret-free state |
+| [**V. Security, Privacy, and Compliance**](#v-security-privacy-and-compliance) | [**4. AI-Specific Security**](#4-ai-specific-security) | Three-stage Model Armor and Cloud DLP pipeline (pre-embedding page PII redaction, retrieved-chunk threat quarantine with XML boundaries, output redaction), model allowlists, upload caps, and safe refusals |
+| [**V. Security, Privacy, and Compliance**](#v-security-privacy-and-compliance) | [**5. Compliance & Governance**](#5-compliance--governance) | Single-region data residency enforcement, non-blocking hashed audit logs (excluded from global default buckets), GDPR export and full account/data erasure, EU AI Act transparency metadata, and user quotas |
+| [**VI. Reliability & Resilience**](#vi-reliability--resilience) | [**1. Observability**](#1-observability) | Correlated JSON logging, 10 environment-scoped metrics, 12-widget service-filtered dashboard, alert notification channels, batched Cloud Trace export, and async AI quality telemetry |
+| [**VI. Reliability & Resilience**](#vi-reliability--resilience) | [**2. Graceful Degradation**](#2-graceful-degradation) | Lexical-to-vector search fallback, bounded agent step limits, stream error recovery, stdout log fallbacks, auth error separation, jittered lock retries, and stale-lock crash recovery |
+| [**VI. Reliability & Resilience**](#vi-reliability--resilience) | [**3. Availability Design**](#3-availability-design) | Explicit HTTP startup and liveness health probes, non-blocking ingestion probes, per-collection model locking, multi-region production uptime checks, and 28-day error-budget SLOs |
 
 ---
 
@@ -168,7 +168,7 @@ InteractiveRAG is engineered for reproducible deployment on **Google Cloud Platf
 
 ### 1. Cloud Deployment (Cloud Architecture & Google Cloud Services Used)
 
-InteractiveRAG is deployed as a serverless, single-region, private-networked architecture on **Google Cloud Platform (GCP)**. External browser and API requests enter through a single global front door protected by **Cloud Armor WAF** and are routed by URL path to serverless Cloud Run microservices that communicate with managed Google Cloud AI, KMS, storage, identity, security, and observability services over Google's private internal network (`restricted.googleapis.com` and Regional Private Service Connect).
+InteractiveRAG is deployed as a serverless, single-region, private-networked architecture on **Google Cloud Platform (GCP)**. Browser and API requests enter through a single global front door protected by a **Cloud Armor** Web Application Firewall (WAF) and route by URL path to serverless Cloud Run microservices that talk to Google Cloud AI, encryption, storage, identity, and monitoring services strictly over Google's private internal network.
 
 <p align="center">
   <img src="docs/diagrams/architecture-overview.svg" alt="InteractiveRAG — Hardened Multi-Tenant GCP Architecture" />
@@ -179,70 +179,70 @@ InteractiveRAG is deployed as a serverless, single-region, private-networked arc
 - **1.1 End-to-End Cloud Architecture & Path-Based Request Routing**
   - **Path-Based Routing to Serverless Microservices:** A single Global External Application Load Balancer (protected by Cloud Armor security policies) routes incoming requests by URL path across three serverless backend groups without exposing individual container URLs:
     - `/*` routes to the **Web Frontend Service (`frontend`)** serving the React web application.
-    - `/api/ingest/*` routes to the **Document Ingestion Service (`ingest-api`)** for PDF uploads, pre-embedding PII redaction, and vector indexing.
-    - `/api/agent/*` routes to the **Interactive Agent, Search & Management Service (`agent-api`)** for collection management, direct search, DSAR privacy endpoints, and live AI chat.  
+    - `/api/ingest/*` routes to the **Document Ingestion Service (`ingest-api`)** for PDF uploads, pre-indexing personal-data redaction, and vector/keyword indexing.
+    - `/api/agent/*` routes to the **Interactive Agent, Search & Management Service (`agent-api`)** for collection management, direct search, privacy self-service endpoints, and live AI chat.<br />
     — *Provisioned in [`infra/terraform/modules/load_balancer/main.tf`](infra/terraform/modules/load_balancer/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
 
 - **1.2 Managed Google Cloud Services Used**
-  - **Google Cloud Run (Gen2 Serverless Compute):** Hosts the three containerized microservices (`frontend`, `ingest-api`, and `agent-api`) with explicit HTTP `startup_probe` and `liveness_probe` health checks and Direct VPC Egress.  
+  - **Google Cloud Run (Gen2 Serverless Compute):** Hosts the three containerized microservices (`frontend`, `ingest-api`, and `agent-api`) with explicit HTTP startup and liveness health checks and direct outbound routing into the private VPC network.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
-  - **Global External Application Load Balancer:** Provides the static public IPv4 entry point (`lb_ip` provisioned in `modules/network`) and Serverless Network Endpoint Group (NEG) routing to Cloud Run with HTTP access logging enabled across all three backend services.  
+  - **Global External Application Load Balancer:** Provides the static public IPv4 front door and serverless routing to Cloud Run with full HTTP access logging across all three services.<br />
     — *Provisioned in [`infra/terraform/modules/load_balancer/main.tf`](infra/terraform/modules/load_balancer/main.tf) & [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf)*
-  - **Google Cloud Armor (Edge WAF):** Protects all three backend services with 9 OWASP CRS v3.3 rules (`sensitivity = 1`), per-IP rate limiting (`deny(429)`), a binary multipart carve-out for `/api/ingest`, and verbose WAF logging.  
+  - **Google Cloud Armor (Edge WAF):** Protects all three services at the network edge against nine common web attack categories (such as SQL injection and cross-site scripting), enforces per-IP rate limits (`HTTP 429`), exempts binary PDF upload bodies on `/api/ingest` while still validating headers/rate limits, and records detailed security logs.<br />
     — *Provisioned in [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf) & [`infra/terraform/modules/load_balancer/main.tf`](infra/terraform/modules/load_balancer/main.tf)*
-  - **Google-Managed SSL Certificates:** Automatically provisions and renews the public TLS certificate for the Load Balancer's `<IP-with-dashes>.sslip.io` domain.  
+  - **Google-Managed SSL Certificates:** Automatically provisions and renews the public HTTPS certificate for the Load Balancer domain.<br />
     — *Provisioned in [`infra/terraform/modules/load_balancer/main.tf`](infra/terraform/modules/load_balancer/main.tf)*
-  - **Google Cloud Vertex AI (Gemini Generative Models):** Provides regionally bound `gemini-2.5-flash`, `gemini-2.5-pro`, and `gemini-2.5-flash-lite` language models for agent reasoning, tool calling, and grounded answer generation.  
+  - **Google Cloud Vertex AI (Gemini Generative Models):** Provides regionally pinned Gemini language models (`gemini-2.5-flash`, `gemini-2.5-pro`, and `gemini-2.5-flash-lite`) for agent reasoning, search tool calls, and grounded answers.<br />
     — *Provisioned in [`infra/terraform/apis.tf`](infra/terraform/apis.tf), [`infra/terraform/modules/iam/main.tf`](infra/terraform/modules/iam/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/agent/graph.py`](src/agent/graph.py)*
-  - **Google Cloud Vertex AI (Text Embedding Models):** Provides regionally bound `gemini-embedding-001`, `text-embedding-004`, and `text-embedding-005` models for dense semantic vector generation.  
+  - **Google Cloud Vertex AI (Text Embedding Models):** Provides regionally pinned embedding models (`gemini-embedding-001`, `text-embedding-004`, and `text-embedding-005`) to turn text chunks and questions into searchable semantic vectors.<br />
     — *Provisioned in [`infra/terraform/apis.tf`](infra/terraform/apis.tf), [`infra/terraform/modules/iam/main.tf`](infra/terraform/modules/iam/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/core/storage/chroma.py`](src/core/storage/chroma.py)*
-  - **Google Cloud Model Armor:** Screens incoming user prompts, retrieved RAG chunks (`sanitize_user_prompt`), and outgoing AI responses against a regional security policy template, while powering pre-embedding page PII redaction via Advanced SDP.  
+  - **Google Cloud Model Armor:** Screens incoming questions, retrieved document chunks, and outgoing AI responses against a regional safety template, and orchestrates page-level sensitive data redaction before documents are indexed.<br />
     — *Provisioned in [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf)*  
     — *Implemented in [`src/core/ai_security/armor.py`](src/core/ai_security/armor.py)*
-  - **Google Cloud Sensitive Data Protection (Cloud DLP):** Provides regional inspection and de-identification templates invoked during PDF page ingestion, chunk retrieval, and final response generation.  
+  - **Google Cloud Sensitive Data Protection (Cloud DLP):** Provides regional inspection and masking templates that redact personal details, financial numbers, and credentials during PDF ingestion, document retrieval, and final response delivery.<br />
     — *Provisioned in [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf)*  
     — *Implemented in [`src/core/ai_security/armor.py`](src/core/ai_security/armor.py)*
-  - **Google Cloud KMS (Customer-Managed Encryption Keys / CMEK):** Provisions a regional key ring and symmetric encryption key (`90`-day automatic rotation, `30`-day soft-delete recovery window) protecting the multi-tenant Cloud Storage bucket.  
+  - **Google Cloud KMS (Customer-Managed Encryption Keys / CMEK):** Creates a regional encryption key ring and key that rotates automatically every 90 days (with a 30-day recovery window against accidental deletion) to encrypt the multi-tenant storage bucket.<br />
     — *Provisioned in [`infra/terraform/modules/storage/main.tf`](infra/terraform/modules/storage/main.tf)*
-  - **Google Cloud Storage (CMEK-Encrypted Tenant Persistence Bucket):** Stores each user's authoritative ChromaDB vector database snapshots, optional PDF archives (when opted in), and distributed per-user write-lock files encrypted with Cloud KMS CMEK.  
+  - **Google Cloud Storage (CMEK-Encrypted Tenant Persistence Bucket):** Stores each user's authoritative ChromaDB vector snapshots, persisted SQLite FTS5 keyword search indexes, optional opt-in PDF archives, and per-user write locks—all encrypted at rest with customer-managed KMS keys.<br />
     — *Provisioned in [`infra/terraform/modules/storage/main.tf`](infra/terraform/modules/storage/main.tf)*  
     — *Implemented in [`src/core/storage/gcs_sync.py`](src/core/storage/gcs_sync.py) & [`src/core/storage/locks.py`](src/core/storage/locks.py)*
-  - **Google Cloud Storage (Terraform State & Build Logs Bucket):** Stores remote versioned Terraform infrastructure state files and archived Cloud Build container build logs.  
+  - **Google Cloud Storage (Terraform State & Build Logs Bucket):** Stores remote versioned infrastructure state files and archived container build logs.<br />
     — *Provisioned in [`infra/terraform/versions.tf`](infra/terraform/versions.tf)*  
     — *Called in [`Makefile`](Makefile) & [`infra/cloudbuild/build-images.yaml`](infra/cloudbuild/build-images.yaml)*
-  - **Google Cloud Identity Platform (Firebase Authentication):** Provides managed user authentication defaulting to Google Sign-In (OAuth 2.0 / OIDC) with optional email/password login, disabled anonymous/phone providers, and server-side session revocation checks.  
+  - **Google Cloud Identity Platform (Firebase Authentication):** Handles user authentication defaulting to Google Sign-In, with optional email/password login, anonymous and phone sign-in disabled, and live server-side checks for revoked or disabled accounts.<br />
     — *Provisioned in [`infra/terraform/modules/auth/main.tf`](infra/terraform/modules/auth/main.tf) & [`infra/scripts/configure_google_idp.py`](infra/scripts/configure_google_idp.py)*  
     — *Implemented in [`src/core/auth.py`](src/core/auth.py) & [`frontend/src/firebase.js`](frontend/src/firebase.js)*
-  - **Google Cloud IAM:** Governs machine-to-machine permissions across dedicated service accounts (`backend_sa`, `frontend_sa`, `TF_DEPLOYER_SA`, `modelarmor_sa`) and a least-privilege custom `backend_identity_operator` role.  
+  - **Google Cloud IAM:** Enforces least-privilege permissions across dedicated service accounts for the backend, frontend, deployment runner, and Model Armor, including a narrow custom role that grants only user-lookup and deletion permissions.<br />
     — *Provisioned in [`infra/terraform/modules/iam/main.tf`](infra/terraform/modules/iam/main.tf) & [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf)*
-  - **Google Cloud Secret Manager:** Stores sensitive OAuth 2.0 client credentials outside of source code, Terraform state, and variable files; read strictly in memory by `make configure-oauth` (`configure_google_idp.py`).  
+  - **Google Cloud Secret Manager:** Holds OAuth client credentials outside source code and Terraform state; credentials are read strictly in memory during OAuth configuration.<br />
     — *Called in [`infra/scripts/configure_google_idp.py`](infra/scripts/configure_google_idp.py) & [`Makefile`](Makefile)*
-  - **Google Cloud Virtual Private Cloud (VPC) & VPC Service Controls:** Provides the zero-internet private VPC, dedicated `/24` backend subnets, logged default-deny/explicit-allow firewalls, and optional declarative VPC-SC service perimeter.  
+  - **Google Cloud Virtual Private Cloud (VPC) & VPC Service Controls:** Provides a zero-internet private network with dedicated subnets per backend service, default-deny firewalls with explicit allowances, and an optional service perimeter.<br />
     — *Provisioned in [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf) & [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf)*
-  - **Cloud Run Direct VPC Egress:** Routes 100% of outbound traffic (`ALL_TRAFFIC`) from backend Cloud Run containers directly into the private VPC subnets with firewall network tags.  
+  - **Cloud Run Direct VPC Egress:** Routes all outbound traffic from backend Cloud Run containers directly through the private VPC subnets under explicit firewall rules.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
-  - **Private Google Access (`restricted.googleapis.com`) & Cloud DNS:** Routes backend calls to VPC-SC-compatible Google APIs over `199.36.153.4/30`, with a narrow `www.googleapis.com` override over `199.36.153.8/30` for Firebase x509 signing key fetches.  
+  - **Private Google Access & Cloud DNS:** Keeps backend calls to Google Cloud APIs on Google's private internal endpoints rather than the public internet, with a narrow private DNS route for fetching Firebase public signing keys.<br />
     — *Provisioned in [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf)*
-  - **Regional Private Service Connect (PSC):** Provisions a `/28` private internal IP endpoint and private DNS zone inside the VPC for regional Model Armor calls (`modelarmor.<region>.rep.googleapis.com`).  
+  - **Regional Private Service Connect (PSC):** Reserves an internal endpoint IP address and private DNS zone inside the VPC so regional Model Armor screening stays completely private.<br />
     — *Provisioned in [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf)*
-  - **Google Artifact Registry:** Hosts the private regional Docker container repository for backend and frontend images.  
+  - **Google Artifact Registry:** Hosts the private regional Docker image repository for backend and frontend containers.<br />
     — *Provisioned in [`infra/terraform/apis.tf`](infra/terraform/apis.tf)*
-  - **Google Cloud Build:** Executes static policy gates, container builds, offline unit tests (`unittest discover`), live Org Policy checks, and remote Terraform (`1.11.4`) deployments inside cloud runners.  
+  - **Google Cloud Build:** Runs security policy gates, container builds, the automated offline unit-test suite, live region-policy verification, and remote Terraform deployments.<br />
     — *Provisioned in [`infra/terraform/apis.tf`](infra/terraform/apis.tf)*  
     — *Implemented in [`infra/cloudbuild/build-images.yaml`](infra/cloudbuild/build-images.yaml) & [`infra/cloudbuild/run-terraform.yaml`](infra/cloudbuild/run-terraform.yaml)*
-  - **Google Cloud Logging:** Collects structured JSON logs and routes environment-scoped streams (`interactiverag-audit-<env>`, `interactiverag-telemetry-<env>`) into separate regional compliance and operational log buckets.  
+  - **Google Cloud Logging:** Routes environment-scoped compliance audit logs and operational AI telemetry into separate regional log buckets, excluding both streams from Google Cloud's global default bucket so logs stay in one region and are not billed twice.<br />
     — *Provisioned in [`infra/terraform/modules/compliance/main.tf`](infra/terraform/modules/compliance/main.tf) & [`infra/terraform/modules/observability/main.tf`](infra/terraform/modules/observability/main.tf)*  
     — *Implemented in [`src/core/compliance/audit.py`](src/core/compliance/audit.py) & [`src/core/observability/telemetry.py`](src/core/observability/telemetry.py)*
-  - **Google Cloud Audit Logs:** Records administrative actions, data reads, and data writes across Cloud Storage, Vertex AI, Cloud DLP, Model Armor, and Cloud KMS.  
+  - **Google Cloud Audit Logs:** Records administrative reads as well as data reads and writes across Cloud Storage, Vertex AI, Cloud DLP, Model Armor, and Cloud KMS.<br />
     — *Provisioned in [`infra/terraform/modules/compliance/main.tf`](infra/terraform/modules/compliance/main.tf)*
-  - **Google Cloud Monitoring:** Extracts 10 env-scoped log-based metrics, powers a 12-widget dashboard, evaluates 28-day SLOs and hybrid uptime probes, and routes alert policies to configured Notification Channels (`email`, `pubsub`, or external IDs).  
+  - **Google Cloud Monitoring:** Extracts 10 environment-scoped metrics, powers a 12-widget dashboard, evaluates 28-day Service Level Objectives (SLOs) and production uptime checks, and delivers alerts to configured notification channels.<br />
     — *Provisioned in [`infra/terraform/modules/observability/main.tf`](infra/terraform/modules/observability/main.tf) & [`infra/terraform/modules/availability/main.tf`](infra/terraform/modules/availability/main.tf)*
-  - **Google Cloud Trace:** Captures distributed per-stage execution timelines exported in a single batched `batch_write_spans` call per request via a cached gRPC client.  
+  - **Google Cloud Trace:** Captures timing breakdowns for each processing stage and exports all spans for a request in a single batch using a shared client.<br />
     — *Provisioned in [`infra/terraform/modules/iam/main.tf`](infra/terraform/modules/iam/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/core/observability/tracing.py`](src/core/observability/tracing.py)*
-  - **Google Cloud Organization Policy Service:** Enforces project-wide geographic resource location restrictions (`constraints/gcp.resourceLocations`).  
+  - **Google Cloud Organization Policy Service:** Verifies project-wide geographic resource location restrictions before infrastructure deployments run.<br />
     — *Implemented in [`infra/scripts/check_region_policy.py`](infra/scripts/check_region_policy.py)*  
     — *Called in [`Makefile`](Makefile) & [`infra/cloudbuild/run-terraform.yaml`](infra/cloudbuild/run-terraform.yaml)*
 
@@ -250,28 +250,28 @@ InteractiveRAG is deployed as a serverless, single-region, private-networked arc
 
 ### 2. Multi-Tenant Persistence
 
-Multiple users can sign in and use the cloud platform simultaneously—each person gets their own strictly isolated document collections, vector database snapshots, and chat history, backed by durable CMEK-encrypted Cloud Storage synchronization.
+Multiple users can sign in and use the cloud platform simultaneously—each person gets their own strictly isolated document collections, vector and keyword databases, and chat history, backed by durable customer-managed encryption in Cloud Storage.
 
 - **2.1 Multi-Tenant Data & Conversation Isolation**
-  - **Per-User Vector & FTS5 Database Isolation:** Each user's ChromaDB and SQLite FTS5 files are stored under dedicated Cloud Storage prefixes (`users/{uid}/chroma/` and `users/{uid}/fts/`) and an isolated local container folder (`/tmp/chroma_db/{uid}`). Two users can create, query, or delete collections with the exact same name without ever seeing or overwriting each other's documents.<br />
+  - **Per-User Vector & Keyword Database Isolation:** Each user's vector database (`chroma/`) and persisted SQLite FTS5 keyword index (`fts/`) live under their own dedicated Cloud Storage folder (`users/{uid}/`) and an isolated local container workspace. Two users can create, query, or delete collections with the exact same name without ever seeing or overwriting each other's documents.<br />
     — *Implemented in [`src/core/storage/paths.py`](src/core/storage/paths.py) & [`src/core/storage/chroma.py`](src/core/storage/chroma.py)*<br />
     — *Called in [`src/ingest/service.py`](src/ingest/service.py), [`src/query/service.py`](src/query/service.py) & [`src/manage/collections.py`](src/manage/collections.py)*
-  - **Per-Request PDF Upload Staging & Zero-Raw-Archive Privacy Default:** Uploaded PDFs are staged in an isolated temporary directory unique to that user and request (`/tmp/uploads/{uid}/{request_id}`), validated and PII-redacted page-by-page before chunking, and wiped in a `finally` block as soon as processing finishes. Raw PDF archiving to `users/{uid}/uploads/` is disabled by default (`ARCHIVE_UPLOADS_TO_GCS=false`) and, if explicitly enabled, is deferred until after chunk limits and PII screening succeed.  
+  - **Per-Request PDF Upload Staging & Zero-Raw-Archive Privacy Default:** Uploaded PDFs are staged in an isolated temporary folder specific to that user and request, parsed and redacted page-by-page before chunking, and immediately deleted when processing finishes. Raw PDF archiving to Cloud Storage is disabled by default; when explicitly enabled, archiving happens only after upload limits and personal-data checks pass.<br />
     — *Implemented in [`src/ingest/upload_parser.py`](src/ingest/upload_parser.py) & [`src/core/storage/gcs_sync.py`](src/core/storage/gcs_sync.py)*  
     — *Called in [`src/ingest/routes.py`](src/ingest/routes.py)*
-  - **Tenant-Namespaced Conversation Memory:** Every multi-turn chat thread is prefixed with the user's unique ID (`{uid}:{thread_id}`) inside the conversation memory store so one user can never read, resume, or erase another user's conversation history.  
+  - **Tenant-Namespaced Conversation Memory:** Every chat thread is tagged internally with the owner's unique user ID so no user can ever read, resume, or clear another user's conversation history. When a user erases or replaces their workspace, a workspace identifier check invalidates stale cached threads across other warm server containers on next access, and idle conversation threads expire automatically after 30 minutes.<br />
     — *Implemented in [`src/agent/memory.py`](src/agent/memory.py) & [`src/core/compliance/dsar.py`](src/core/compliance/dsar.py)*  
     — *Called in [`src/agent/routes.py`](src/agent/routes.py), [`src/agent/service.py`](src/agent/service.py) & [`src/manage/compliance.py`](src/manage/compliance.py)*
 
 - **2.2 Durable Cloud Storage & Container Memory Synchronization**
-  - **Why Snapshots Are Synchronized Instead of Directly Mounted:** ChromaDB relies on SQLite and memory-mapped vector index files, whereas Cloud Storage object buckets do not support the byte-range file locking that SQLite requires. Synchronizing snapshots between Cloud Storage and fast local container memory avoids database corruption across concurrent containers while ensuring data survives when serverless instances scale down to zero.
-  - **Authoritative CMEK-Encrypted Cloud Storage Persistence:** Each user's vector database snapshots (and optional archived PDFs when opted in) are persisted in a dedicated regional Google Cloud Storage bucket (`users/{uid}/`) encrypted at rest with a rotating Cloud KMS key so state is durable across ephemeral container lifecycles.  
+  - **Why Snapshots Are Synchronized Instead of Directly Mounted:** ChromaDB and SQLite rely on local byte-range file locking, which Cloud Storage object buckets do not provide. Synchronizing snapshots between Cloud Storage and fast container memory prevents database corruption across concurrent containers while ensuring data survives when serverless instances scale down to zero.
+  - **Authoritative CMEK-Encrypted Cloud Storage Persistence:** Each user's vector database snapshots, keyword search indexes, and optional opt-in PDF archives are stored in a regional Cloud Storage bucket encrypted with a 90-day rotating customer-managed Cloud KMS key.<br />
     — *Provisioned in [`infra/terraform/modules/storage/main.tf`](infra/terraform/modules/storage/main.tf)*  
     — *Called in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
-  - **Atomic Local Staging & Snapshot Swap on Read:** When synchronizing a user's vector database from Cloud Storage into a container, files are downloaded into a temporary local staging directory and atomically swapped into `/tmp/chroma_db/{uid}` so readers never observe a partially downloaded SQLite index.  
+  - **Atomic Local Staging & Snapshot Swap on Read:** When downloading a user's database snapshot into container memory, files are staged in a temporary folder first and swapped into place atomically so active readers never encounter half-written SQLite files.<br />
     — *Implemented in [`src/core/storage/gcs_sync.py`](src/core/storage/gcs_sync.py)*  
     — *Called in [`src/core/storage/chroma.py`](src/core/storage/chroma.py)*
-  - **Distributed Per-User Write Locks:** Before modifying a user's vector database, the backend acquires an exclusive per-user lock file in Cloud Storage (`users/{uid}/locks/write.lock`) using atomic generation preconditions (`if_generation_match=0`) paired with an in-process thread lock and active-user reference pinning so two simultaneous uploads or deletions for the same user cannot overwrite each other.<br />
+  - **Distributed Per-User Write Locks:** Before modifying a user's database, the backend atomically creates an exclusive lock object (`users/{uid}/locks/write.lock`) in Cloud Storage—succeeding only if no lock already exists—alongside an in-process thread lock and active-reader protection so simultaneous uploads or deletions for the same user cannot overwrite each other.<br />
     — *Implemented in [`src/core/storage/locks.py`](src/core/storage/locks.py)*  
     — *Called in [`src/core/storage/gcs_sync.py`](src/core/storage/gcs_sync.py), [`src/ingest/service.py`](src/ingest/service.py) & [`src/manage/collections.py`](src/manage/collections.py)*
 
@@ -284,124 +284,124 @@ Multiple users can sign in and use the cloud platform simultaneously—each pers
 All cloud infrastructure, security policies, networking, and monitoring resources are managed declaratively as version-controlled modules rather than through manual Google Cloud Console changes:
 
 - **1.1 Pillar 1 — 10-Module Acyclic Terraform Stack, Zero-Downtime Migrations & Remote State**
-  - **6-Level Acyclic Module DAG (`infra/terraform/main.tf` + `modules/*`):** Root [`infra/terraform/apis.tf`](infra/terraform/apis.tf) provisions Level 0 APIs (including `cloudkms.googleapis.com` and conditional `accesscontextmanager.googleapis.com`) and the Artifact Registry repository, then wires **10 cohesive child modules** under `infra/terraform/modules/<name>/{main,variables,outputs,versions}.tf` across 6 cycle-free dependency levels (`lb_ip` sits in `modules/network` to break the `load_balancer` $\rightarrow$ `cloud_run` $\rightarrow$ `auth` $\rightarrow$ `load_balancer` cycle):
+  - **6-Level Cycle-Free Module Architecture:** The root configuration enables baseline Google Cloud APIs and creates the shared Artifact Registry repository first, then wires **10 focused child modules** across 6 dependency levels with zero circular dependencies (allocating the Load Balancer IP in the network module breaks the cycle between Cloud Run, Identity Platform authorized domains, and the Load Balancer):
     - Level 1: [`modules/network`](infra/terraform/modules/network/main.tf), [`modules/storage`](infra/terraform/modules/storage/main.tf), [`modules/security`](infra/terraform/modules/security/main.tf), [`modules/compliance`](infra/terraform/modules/compliance/main.tf)
     - Level 2: [`modules/iam`](infra/terraform/modules/iam/main.tf), [`modules/auth`](infra/terraform/modules/auth/main.tf)
     - Level 3: [`modules/cloud_run`](infra/terraform/modules/cloud_run/main.tf)
     - Level 4: [`modules/load_balancer`](infra/terraform/modules/load_balancer/main.tf), [`modules/observability`](infra/terraform/modules/observability/main.tf)
-    - Level 5: [`modules/availability`](infra/terraform/modules/availability/main.tf)  
+    - Level 5: [`modules/availability`](infra/terraform/modules/availability/main.tf)<br />
     — *Orchestrated in [`infra/terraform/main.tf`](infra/terraform/main.tf), [`infra/terraform/variables.tf`](infra/terraform/variables.tf), [`infra/terraform/outputs.tf`](infra/terraform/outputs.tf) & [`infra/terraform/versions.tf`](infra/terraform/versions.tf)*
-  - **Zero-Downtime State Migrations (`migrations.tf`):** Explicit `moved {}` blocks migrate existing live `prod` resources from flat root addresses into their corresponding `module.<name>` paths without recreating Cloud Run services, IPs, or storage buckets, while a `removed { destroy = false }` block detaches legacy OAuth secret state cleanly.  
+  - **Zero-Downtime State Migrations:** Explicit state migration rules move existing production resources into the new module paths without recreating live Cloud Run services, static IP addresses, or storage buckets, while safely detaching legacy OAuth secret references without destroying live secrets.<br />
     — *Provisioned in [`infra/terraform/migrations.tf`](infra/terraform/migrations.tf)*
-  - **Remote Versioned Cloud Storage State Backend:** Terraform stores its infrastructure state in a dedicated, versioned Google Cloud Storage bucket. Bucket and prefix parameters are passed dynamically at initialization time so the Terraform files remain portable across projects and environments without hardcoded bucket names.  
+  - **Remote Versioned Cloud Storage State Backend:** Infrastructure state lives in a dedicated, versioned Google Cloud Storage bucket. Bucket and environment path settings are supplied at initialization time so the same Terraform files work across different projects and environments without hardcoded names.<br />
     — *Provisioned in [`infra/terraform/versions.tf`](infra/terraform/versions.tf)*  
     — *Called in [`Makefile`](Makefile) & [`infra/cloudbuild/run-terraform.yaml`](infra/cloudbuild/run-terraform.yaml)*
 
 - **1.2 Pillar 2 — Cloud-Native Terraform Execution (`Cloud Build`)**
-  - **Hybrid Local and Cloud Build Terraform Runner:** The project automation automatically detects whether Terraform is installed locally and, if not, executes static policy verification, live Organization Policy verification, and Terraform (`1.11.4` inside `dir: infra/terraform`) initialization, validation, planning, deployment, output inspection, and teardown remotely inside Google Cloud Build using a dedicated least-privilege deployer service account.  
+  - **Hybrid Local and Cloud Build Terraform Runner:** Deployment automation detects whether Terraform is available locally and, when it is not, runs static policy gates, live Organization Policy verification (with automatic Python lookup), and Terraform (`1.11.4`) inside Google Cloud Build using a least-privilege deployer service account—automatically importing pre-existing Artifact Registry repositories and Identity Platform settings when needed.<br />
     — *Implemented in [`infra/cloudbuild/run-terraform.yaml`](infra/cloudbuild/run-terraform.yaml) & [`.gcloudignore`](.gcloudignore)*  
     — *Called in [`Makefile`](Makefile)*
 
 - **1.3 Pillar 3 — Reproducible Environments**
-  - **Upfront Hostname Calculation for Single-Pass Deployment:** `modules/network` allocates the Load Balancer IP and derives `<IP-with-dashes>.sslip.io` upfront, avoiding circular dependencies between Cloud Run, Identity Platform authorized domains, and backend CORS origin lists so the entire stack deploys cleanly in a single pass.  
+  - **Upfront Hostname Calculation for Single-Pass Deployment:** Allocating the static Load Balancer IP and deriving its HTTPS domain upfront eliminates circular dependencies between Cloud Run origins, Identity Platform authorized domains, and CORS policies so a fresh environment deploys in a single pass.<br />
     — *Provisioned in [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf), [`infra/terraform/modules/auth/main.tf`](infra/terraform/modules/auth/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
-  - **Pinned Container & Terraform Versions:** All Dockerfiles pin exact base operating system and runtime versions (`python:3.12-slim`, `node:22-slim`, `nginx:1.27-alpine`), [`infra/terraform/versions.tf`](infra/terraform/versions.tf) requires `>= 1.9.0`, and [`infra/cloudbuild/run-terraform.yaml`](infra/cloudbuild/run-terraform.yaml) pins Terraform `1.11.4` so builds behave identically over time.  
+  - **Pinned Container & Terraform Versions:** Container definitions pin base runtime images (`Python 3.12`, `Node 22`, and `Nginx 1.27`), Terraform requires `>= 1.9.0` locally, and the Cloud Build runner pins `1.11.4` so builds remain reproducible over time.<br />
     — *Implemented in [`infra/docker/Dockerfile.backend`](infra/docker/Dockerfile.backend), [`infra/docker/Dockerfile.frontend`](infra/docker/Dockerfile.frontend) & [`infra/cloudbuild/run-terraform.yaml`](infra/cloudbuild/run-terraform.yaml)*
-  - **Pre-Plan Terraform Input & Cross-Variable Validation Rules:** Built-in Terraform variable validation blocks reject out-of-range scaling, concurrency, subnet CIDR, KMS rotation, notification channel, or retention settings—and enforce `length(var.app_name) + length(var.environment) <= 24` so service account IDs never truncate the environment suffix—before any cloud resources are modified.  
+  - **Pre-Plan Input & Cross-Variable Validation Rules:** Built-in validation rules reject out-of-range scaling limits, concurrency caps, subnet address ranges, KMS key rotation periods, alert channel inputs, and log retention settings—and cap combined application and environment name length at 24 characters so service account IDs never truncate—before touching cloud resources.<br />
     — *Provisioned in [`infra/terraform/variables.tf`](infra/terraform/variables.tf)*
 
 - **1.4 Pillar 4 — Environment Parity**
-  - **Single Parameterized Terraform Codebase Across Environments:** Development, staging, and production environments share the exact same modular Terraform codebase, explicitly passing `-var="app_name=$(APP_NAME)" -var="environment=$(ENV)"` from `Makefile` and `run-terraform.yaml` to namespace resources, log streams (`interactiverag-audit-<env>`, `interactiverag-telemetry-<env>`), metrics (`<app>-<env>/<metric>`), and remote state prefixes (`<app>/<env>/state`), enable `prod`-only `deletion_protection = true`, toggle hybrid uptime checks for `prod` only, and gate project-wide singletons behind `manage_project_singletons`.  
+  - **Single Parameterized Terraform Codebase Across Environments:** Development, staging, and production share the exact same Terraform modules. Passing the application name and environment separates resource names, log streams, metrics, and remote state folders automatically, enables production-only deletion protection and uptime checks, and allows shared project-wide settings to be toggled off in secondary environments.<br />
     — *Provisioned in [`infra/terraform/variables.tf`](infra/terraform/variables.tf), [`infra/terraform/apis.tf`](infra/terraform/apis.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Called in [`Makefile`](Makefile) & [`infra/cloudbuild/run-terraform.yaml`](infra/cloudbuild/run-terraform.yaml)*
-  - **Shared Backend Container Image:** A single compiled backend container image runs both `ingest-api` and `agent-api` by selecting which service entrypoint (`APP_MODULE`) to launch via an environment variable, guaranteeing identical Python libraries and security patches across both services.  
+  - **Shared Backend Container Image:** A single compiled backend image runs both `ingest-api` and `agent-api`, selecting which service to boot at startup so both microservices run identical Python libraries and security patches.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`infra/docker/Dockerfile.backend`](infra/docker/Dockerfile.backend)*
-  - **Build-Once, Run-Anywhere Frontend Image:** The compiled frontend image contains no hardcoded environment URLs and can be promoted unchanged across development, staging, and production environments.  
+  - **Build-Once, Run-Anywhere Frontend Image:** The compiled web frontend image contains no hardcoded environment URLs and can be promoted unchanged across development, staging, and production.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`infra/docker/Dockerfile.frontend`](infra/docker/Dockerfile.frontend)*
 
 > **Note on Unimplemented / Non-Relevant Pillars:**
-> - **Pulumi (*Not Implemented — Not Relevant*):** Pulumi is not used because 100% of our Google Cloud infrastructure is already declaratively defined and managed with **Terraform** ([`infra/terraform/`](infra/terraform/)), which provides first-party Google Cloud support and integrates directly with our remote Cloud Storage state backend and Cloud Build runner.
+> - **Pulumi (*Not Implemented — Not Relevant*):** Pulumi is not used because 100% of our Google Cloud infrastructure is already declaratively defined and managed with **Terraform** ([`infra/terraform/`](infra/terraform/)), which integrates directly with our remote Cloud Storage state backend and Cloud Build runner.
 
 ---
 
 ### 2. CI/CD & Deployment
 
-Container builds, unit tests, compliance verification, infrastructure rollouts, and secret-free OAuth binding are orchestrated through an automated, policy-gated deployment pipeline:
+Container builds, automated tests, compliance verification, infrastructure rollouts, and secret-free OAuth setup are orchestrated through an automated, policy-gated deployment pipeline:
 
 - **2.1 Pillar 1 — Pipeline Design**
-  - **Stage 1 — Project & State Bootstrap (`make bootstrap`):** Enables initial Google Cloud APIs (including `cloudkms.googleapis.com`), creates the versioned Terraform state bucket, provisions the least-privilege deployer service account (`TF_DEPLOYER_SA` with `roles/cloudkms.admin`, `roles/iam.roleAdmin`, and read-only `roles/orgpolicy.policyViewer`), and initializes the Artifact Registry container repository so a brand-new Google Cloud project can be bootstrapped in one command.  
+  - **Stage 1 — Project & State Bootstrap (`make bootstrap`):** Enables initial Google Cloud APIs, creates the versioned Terraform state bucket, sets up the least-privilege deployer service account (with KMS and IAM role management plus read-only Organization Policy inspection), and initializes the Artifact Registry repository so a brand-new GCP project is ready in one command.<br />
     — *Implemented in [`Makefile`](Makefile) & [`infra/terraform/apis.tf`](infra/terraform/apis.tf)*
-  - **Stage 2 — Gated Container Build, Static Policy Check & Unit Tests (`make build-push`):** Submits the full repository context via root [`.gcloudignore`](.gcloudignore) (preserving `src/`, `tests/`, `infra/`, `docs/`, and `.env.example` while excluding `.env`, `*.tfvars`, `*.tfstate*`, `data/`, and `node_modules/`), runs `check_static_policies.py` in parallel with `build-backend` and `build-frontend`, executes the full `python3 -m unittest discover -s tests -v` suite (including OpenAPI contract checks) inside the freshly built backend container, and aborts before pushing `images:` to Artifact Registry if any check fails.  
+  - **Stage 2 — Gated Container Build, Static Policy Check & Unit Tests (`make build-push`):** Submits clean repository source code (excluding local secrets, state files, and build caches) to Cloud Build, runs the static policy scanner in parallel with backend and frontend container builds, runs the full automated unit-test suite inside the newly built backend container, and aborts before pushing images to Artifact Registry if any test or policy check fails.<br />
     — *Implemented in [`Makefile`](Makefile), [`.gcloudignore`](.gcloudignore), [`infra/cloudbuild/build-images.yaml`](infra/cloudbuild/build-images.yaml), [`infra/docker/Dockerfile.backend`](infra/docker/Dockerfile.backend) & [`infra/docker/Dockerfile.frontend`](infra/docker/Dockerfile.frontend)*
-  - **Stage 3 — Mandatory Pre-Deployment Policy Gate (`make policy-check` & Cloud Build Gates):** Chains active Google Cloud credential verification, live Organization Policy residency verification (`check_region_policy.py`), offline static policy verification across all recursive `infra/terraform/**/*.tf` modules (`check_static_policies.py`), OpenAPI contract verification (`make check-openapi`), and `terraform validate` locally—and also runs `static-policy-check` and `region-policy-check` directly inside Cloud Build before Terraform runs.  
+  - **Stage 3 — Mandatory Pre-Deployment Policy Gate (`make policy-check` & Cloud Build Gates):** Verifies active cloud credentials, live regional Organization Policy compliance, offline static security rules across all Terraform modules, OpenAPI contract synchronization, and Terraform configuration validity—running both locally before deployment and again inside Cloud Build before Terraform executes.<br />
     — *Implemented in [`Makefile`](Makefile), [`infra/cloudbuild/run-terraform.yaml`](infra/cloudbuild/run-terraform.yaml), [`infra/scripts/check_region_policy.py`](infra/scripts/check_region_policy.py) & [`infra/scripts/check_static_policies.py`](infra/scripts/check_static_policies.py)*
-  - **Stage 4 — Infrastructure Plan, Rollout & Out-of-Band OAuth Binding (`make plan`, `make deploy`, `make configure-oauth`):** Previews and applies the 10-module Terraform stack (automatically importing `module.auth.google_identity_platform_config.auth[0]` when needed without ever touching OAuth secrets), followed by `make configure-oauth` (`infra/scripts/configure_google_idp.py`), which reads Secret Manager credentials strictly in memory and PATCHes Identity Platform's `google.com` IdP config without writing secrets to `.tfstate`.  
+  - **Stage 4 — Infrastructure Plan, Rollout & Out-of-Band OAuth Binding (`make plan`, `make deploy`, `make configure-oauth`):** Previews and applies the 10-module Terraform stack (automatically importing existing Artifact Registry or Identity Platform settings when absent from state without touching OAuth secrets), then binds Google Sign-In credentials from Secret Manager directly into Identity Platform strictly in memory so plaintext secrets never enter Terraform state.<br />
     — *Implemented in [`Makefile`](Makefile), [`infra/cloudbuild/run-terraform.yaml`](infra/cloudbuild/run-terraform.yaml) & [`infra/scripts/configure_google_idp.py`](infra/scripts/configure_google_idp.py)*
 
 - **2.2 Pillar 2 — Deployment Strategies**
-  - **Immutable Cloud Run Revision Rollouts:** Deploying a new container image tag creates a brand-new, immutable Cloud Run revision for `ingest-api`, `agent-api`, and `frontend` without modifying running containers in place.  
+  - **Immutable Cloud Run Revision Rollouts:** Deploying a new image tag creates an immutable Cloud Run revision for `ingest-api`, `agent-api`, and `frontend` rather than mutating running containers in place.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
-  - **HTTP Probe-Gated Zero-Downtime Traffic Shifting:** Cloud Run enforces explicit Terraform HTTP `startup_probe` and `liveness_probe` checks (`GET /health` on `ingest-api` and `agent-api`, `GET /healthz` on `frontend`), with `async def health_check()` and `asyncio.to_thread()` ingestion offloading ensuring health probes respond immediately without queuing behind PDF processing.  
+  - **HTTP Probe-Gated Zero-Downtime Traffic Shifting:** Cloud Run verifies HTTP startup and liveness health endpoints (`/health` on backend services and `/healthz` on the frontend) before shifting user traffic. Heavy PDF parsing and indexing run on background worker threads so health checks respond instantly even under upload load.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/core/app_factory.py`](src/core/app_factory.py), [`src/ingest/routes.py`](src/ingest/routes.py) & [`infra/docker/nginx.conf.template`](infra/docker/nginx.conf.template)*
-  - **Zero-Downtime SSL Certificate Replacement:** The Load Balancer's Google-managed SSL certificate is configured with `create_before_destroy = true` to provision and attach any replacement certificate before removing the old one so HTTPS traffic is never interrupted during domain or certificate updates.  
+  - **Zero-Downtime SSL Certificate Replacement:** Google-managed SSL certificates use create-before-destroy ordering so replacement certificates are provisioned and attached before retiring old ones, keeping HTTPS traffic uninterrupted.<br />
     — *Provisioned in [`infra/terraform/modules/load_balancer/main.tf`](infra/terraform/modules/load_balancer/main.tf)*
 
 - **2.3 Pillar 3 — Rollback Support**
-  - **Git-Commit Image Tag Rollbacks:** Because every container build tags images in Artifact Registry with the exact Git commit hash alongside `latest`, operators can roll back any service to a previously tested release in one command (`make deploy IMAGE_TAG=<previous-git-sha>`).  
+  - **Git-Commit Image Tag Rollbacks:** Every container build tags images in Artifact Registry with the exact Git commit hash alongside `latest`, letting operators roll any service back to a previously verified build in one command (`make deploy IMAGE_TAG=<previous-git-sha>`).<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Called in [`Makefile`](Makefile) & [`infra/cloudbuild/build-images.yaml`](infra/cloudbuild/build-images.yaml)*
-  - **Versioned Infrastructure State & Tenant Data Recovery:** Object versioning is enabled on both the Terraform state bucket and the CMEK-encrypted tenant vector database bucket, retaining previous file versions so operators can recover from an unintended infrastructure change or data write.  
+  - **Versioned Infrastructure State & Tenant Data Recovery:** Object versioning is active on both the Terraform state bucket and the encrypted tenant persistence bucket, preserving historical versions for recovery after accidental overwrites or configuration mistakes.<br />
     — *Provisioned in [`infra/terraform/modules/storage/main.tf`](infra/terraform/modules/storage/main.tf) & [`infra/terraform/versions.tf`](infra/terraform/versions.tf)*  
     — *Called in [`Makefile`](Makefile)*
 
 > **Note on Unimplemented Pillars:**
-> - **Automated Git-Webhook PR Triggers, Progressive Traffic Splitting (Blue/Green & Canary) & Automated Rollback Triggers (*Not Implemented — Relevant*):** While Cloud Build now executes `check_static_policies.py`, `check_region_policy.py`, and full `unittest discover -s tests -v` before image push/deploy and Cloud Run performs probe-gated zero-downtime revision swaps, automated Git-push webhook triggers (e.g., GitHub Actions or Cloud Build Triggers on pull requests), percentage-based blue/green or canary traffic splitting, and automated rollback triggers tied to Cloud Monitoring alerts ([`infra/terraform/modules/observability/main.tf`](infra/terraform/modules/observability/main.tf)) are not yet implemented and remain relevant future enhancements.
+> - **Automated Git-Webhook PR Triggers, Progressive Traffic Splitting (Blue/Green & Canary) & Automated Rollback Triggers (*Not Implemented — Relevant*):** While Cloud Build enforces static policies, regional compliance, and full unit tests before pushing or deploying images and Cloud Run shifts traffic cleanly after HTTP health probes pass, automatic pull-request webhooks, percentage-based canary traffic splits, and automated rollbacks triggered by Cloud Monitoring alerts ([`infra/terraform/modules/observability/main.tf`](infra/terraform/modules/observability/main.tf)) remain future enhancements.
 
 ---
 
 ### 3. Testing & Quality Engineering
 
-Quality, security, OpenAPI contract fidelity, and multi-tenant isolation are verified via standard `unittest` discovery (`make test` / `python3 -m unittest discover -s tests -v`), OpenAPI drift checks (`make check-openapi`), and recursive static policy gates before code or Terraform changes ship:
+Quality, security, OpenAPI contract fidelity, and multi-tenant isolation are verified via standard `unittest` discovery (`make test`), API contract drift checks (`make check-openapi`), and recursive static security scans before code or infrastructure changes ship:
 
 - **3.1 Pillar 1 — Discoverable Unit, Contract, Integration & Live Smoke Suites**
-  - **Authentication, Revocation & RBAC Unit Tests:** Verifies `HTTPBearer` token validation, `check_revoked=True`, `UserDisabledError` (`403`) vs. upstream `FirebaseError`/`CertificateFetchError` (`503`), `email_verified`, `AUTH_ALLOWED_EMAIL_DOMAINS`, `require_roles` RBAC, `delete_identity_user`, path-safe UID validation, and Cloud Run bypass blocking.  
+  - **Authentication, Revocation & RBAC Unit Tests:** Verifies bearer-token validation, live session revocation checks, separating disabled accounts (`HTTP 403`) from upstream auth outages (`HTTP 503`), verified-email and domain allowlist rules, role-based access control, account deletion, safe user-ID validation, and blocking local dev bypasses in cloud mode.<br />
     — *Implemented in [`tests/test_auth.py`](tests/test_auth.py) & [`tests/helpers.py`](tests/helpers.py)*
-  - **Storage Synchronization, Locking & Hybrid Search Unit Tests:** Verifies per-user Cloud Storage snapshot downloads, `version.json` invalidation, incremental MD5 file uploads, distributed Cloud Storage write locks with expired-lock recovery, local memory cache eviction, and hybrid semantic + keyword search ranking.  
+  - **Storage Synchronization, Locking & Hybrid Search Unit Tests:** Verifies per-user Cloud Storage snapshot downloads, version-based cache invalidation, incremental checksum uploads, distributed write locks with stale-lock crash recovery, local memory cache eviction, and hybrid semantic + keyword ranking.<br />
     — *Implemented in [`tests/test_storage.py`](tests/test_storage.py) & [`tests/helpers.py`](tests/helpers.py)*
-  - **AI Security & Pre-Embedding Redaction Unit Tests:** Verifies `input_guard` prompt screening, page-level pre-embedding Model Armor SDP PII redaction (`sanitize_ingestion_texts`), deferred `ARCHIVE_UPLOADS_TO_GCS`, `sanitize_user_prompt` retrieved-chunk quarantine (`pi_and_jailbreak`, `malicious_uri`, `csam`), XML quotation spotlighting, approved model catalogs, upload ceilings, and content safety refusals.  
+  - **AI Security & Pre-Embedding Redaction Unit Tests:** Verifies user prompt screening, page-level personal-data redaction before embedding, deferred opt-in PDF archiving, retrieved-chunk quarantine for prompt injections, phishing links, and harmful content, XML boundary quoting, model allowlists, upload ceilings, and safe refusal responses.<br />
     — *Implemented in [`tests/test_ai_security.py`](tests/test_ai_security.py) & [`tests/helpers.py`](tests/helpers.py)*
-  - **Compliance, Async Audit, DSAR & Governance Unit Tests:** Verifies single-region pinning, `.env.example` config compliance, bounded async audit queue batching/overflow/lifespan flush, GDPR Art. 15 inventory and Art. 17 storage-first/identity-last erasure, EU AI Act provenance (`quarantined` vs. `blocked`), fail-closed `503` screening, rate/collection quotas, and modular Terraform policies (zero secrets in state, CMEK, `migrations.tf`, custom IAM role).  
+  - **Compliance, Async Audit, DSAR & Governance Unit Tests:** Verifies single-region pinning, configuration template compliance, non-blocking audit log queuing and clean shutdown flush, full user data export and storage-first privacy erasure (deleting Identity accounts last), EU AI Act provenance badges, fail-closed screening, user rate/collection quotas, and modular Terraform policies.<br />
     — *Implemented in [`tests/test_compliance.py`](tests/test_compliance.py) & [`tests/helpers.py`](tests/helpers.py)*
-  - **Observability, Batched Cloud Trace & Async Telemetry Unit Tests:** Verifies structured JSON log formatting, query scrubbing, request/trace correlation, singleton `TraceServiceClient` reuse, `batch_write_spans` flush, bounded async telemetry dispatcher/fallback/shutdown, notification channels, and env-scoped modular Terraform metrics.  
+  - **Observability, Batched Cloud Trace & Async Telemetry Unit Tests:** Verifies structured JSON logging, automatic query scrubbing, request and trace correlation, shared Trace client reuse and per-request batch export, non-blocking AI telemetry queues with fallback logging, alert notification channels, and environment-scoped monitoring metrics.<br />
     — *Implemented in [`tests/test_observability.py`](tests/test_observability.py) & [`tests/helpers.py`](tests/helpers.py)*
-  - **Availability, Hybrid Uptime & Probe Unit Tests (Pure Stdlib):** Runs cleanly even on minimal Python environments without third-party ML/GCP dependencies (using lightweight [`tests/__init__.py`](tests/__init__.py) and stdlib [`tests/policy_helpers.py`](tests/policy_helpers.py)), verifying hybrid prod uptime checks, dynamic alert alignment, notification channels, Cloud Run `startup_probe`/`liveness_probe`, and negative policy regressions.  
+  - **Availability, Hybrid Uptime & Probe Unit Tests (Pure Stdlib):** Runs cleanly even in minimal Python environments without external AI or cloud libraries, verifying production uptime probe configuration, alert threshold scaling, notification channel wiring, Cloud Run startup/liveness probes, and policy regressions.<br />
     — *Implemented in [`tests/test_availability.py`](tests/test_availability.py) & [`tests/policy_helpers.py`](tests/policy_helpers.py)*
-  - **Scalability & Resource Efficiency Unit Tests:** Verifies 4-package/2-service route isolation (`async def ingest` without `run_in_threadpool`, exact `/ingest` + `/health` route set), Cloud Run concurrency and `4Gi` ingestion memory, `/24` subnet capacity, `/tmp` LRU eviction, parallel privacy screening pools, and scaling alerts.  
+  - **Scalability & Resource Efficiency Unit Tests:** Verifies clean package and microservice separation (non-blocking ingestion handlers and exact endpoint surface), Cloud Run concurrency and memory limits, private `/24` subnet IP headroom, bounded RAM cache eviction, parallel privacy-screening threads, and scaling alerts.<br />
     — *Implemented in [`tests/test_scalability_elasticity.py`](tests/test_scalability_elasticity.py) & [`tests/helpers.py`](tests/helpers.py)*
-  - **OpenAPI Contract & Security Schema Verification Tests:** Verifies `export_openapi.py --check` zero drift against committed specs, `FirebaseBearerAuth` security scheme presence, per-route security enforcement (while `/health` stays public), hidden `X-Dev-User-Id`, typed response schemas, `/ingest` multipart/JSON request bodies, and `/agent/stream` SSE schemas.  
+  - **OpenAPI Contract & Security Schema Verification Tests:** Verifies zero schema drift against checked-in OpenAPI 3.1 files, bearer authentication schemes on protected routes (keeping health probes public), hidden local-only debug headers, strict response schemas, multipart upload contracts, and streaming response schemas.<br />
     — *Implemented in [`tests/test_openapi.py`](tests/test_openapi.py) & [`infra/scripts/export_openapi.py`](infra/scripts/export_openapi.py)*
-  - **Multi-Tenant API Integration Test Suite:** Exercises the full ingestion and agent microservices end-to-end across multi-user PDF uploads, Cloud Storage archiving, similarity searches, collection management, GDPR data erasure, and live SSE streaming—confirming Alice and Bob remain isolated even with identical collection and thread names.  
+  - **Multi-Tenant API Integration Test Suite:** Exercises ingestion and agent services end-to-end across concurrent PDF uploads, optional archiving, direct search, collection management, privacy data erasure, and live Server-Sent Events chat streams—proving separate users stay isolated even with identical collection and thread names.<br />
     — *Implemented in [`tests/test_multi_tenant_api.py`](tests/test_multi_tenant_api.py) & [`tests/helpers.py`](tests/helpers.py)*
-  - **Live End-to-End Smoke Scripts (Non-`test_` Prefix):** Kept without the `test_` prefix so `unittest discover -s tests` skips them cleanly while developers can run live local HTTP verification against running `ingest-api` and `agent-api` servers with Vertex AI credentials.  
+  - **Live End-to-End Smoke Scripts (Non-`test_` Prefix):** Kept outside automatic `unittest` discovery so developers can explicitly run live HTTP smoke tests against running local services backed by Vertex AI.<br />
     — *Implemented in [`tests/ingestion.py`](tests/ingestion.py) & [`tests/agent.py`](tests/agent.py)*
 
 - **3.2 Pillar 2 — Test, OpenAPI & Policy Gate Automation**
-  - **Recursive Static Security & Modular Terraform Policy Gate:** Recursively scans `src/core/config.py`, `infra/terraform/**/*.tf`, and optional `terraform.tfvars` to enforce single-region pinning, secret-free Terraform state, Cloud KMS CMEK, Cloud Armor WAF on all 3 backends, default-deny egress/ingress VPC firewalls, Cloud Run HTTP probes, `AUTH_CHECK_REVOKED="true"`, env-scoped metrics/logs, and `notification_channels` on all alert policies.  
+  - **Recursive Static Security & Modular Terraform Policy Gate:** Scans Python configuration and all Terraform modules recursively to enforce single-region pinning, secret-free Terraform state, KMS encryption on storage, Cloud Armor WAF on all services, default-deny VPC firewalls, HTTP health probes, live token revocation, environment-scoped logs and metrics, global default log-bucket exclusions, and alert notification channels.<br />
     — *Implemented in [`infra/scripts/check_static_policies.py`](infra/scripts/check_static_policies.py) & [`Makefile`](Makefile)*
-  - **Automated OpenAPI Drift & Terraform Schema Gates:** `make check-openapi` blocks schema drift against [`docs/openapi/ingest-api.openapi.json`](docs/openapi/ingest-api.openapi.json) and [`docs/openapi/agent-api.openapi.json`](docs/openapi/agent-api.openapi.json), while `make policy-check` and [`infra/cloudbuild/run-terraform.yaml`](infra/cloudbuild/run-terraform.yaml) run static checks, live Org Policy checks, and `terraform validate` automatically.  
+  - **Automated OpenAPI Drift & Terraform Schema Gates:** Blocks mismatched API contract changes against the checked-in [`ingest-api`](docs/openapi/ingest-api.openapi.json) and [`agent-api`](docs/openapi/agent-api.openapi.json) OpenAPI specs (`make check-openapi`), while `make policy-check` and the Cloud Build Terraform runner run static checks, live region policy checks, and `terraform validate` automatically.<br />
     — *Implemented in [`Makefile`](Makefile), [`infra/scripts/export_openapi.py`](infra/scripts/export_openapi.py) & [`infra/cloudbuild/run-terraform.yaml`](infra/cloudbuild/run-terraform.yaml)*
-  - **Synthetic Policy Violation Mutation Testing:** Temporary isolated repo copies inject deliberate misconfigurations (global regions, missing CMEK/WAF/probes/notification channels, secret-in-state data blocks, or undersized subnets) to prove `check_static_policies.py` catches regressions reliably.  
+  - **Synthetic Policy Violation Mutation Testing:** Creates isolated temporary copies of the repository with deliberate misconfigurations (multi-region locations, missing encryption, missing WAF, missing probes or notification channels, secrets in state, or undersized subnets) to prove the static scanner reliably catches regressions.<br />
     — *Implemented in [`tests/policy_helpers.py`](tests/policy_helpers.py), [`tests/test_compliance.py`](tests/test_compliance.py), [`tests/test_availability.py`](tests/test_availability.py) & [`tests/test_scalability_elasticity.py`](tests/test_scalability_elasticity.py)*
 
 - **3.3 Pillar 3 — Test Coverage Across Architectural Layers**
-  - **1-to-1 Architectural Layer & Pillar Verification:** Every backend package (`src/core`, `src/ingest`, `src/manage`, `src/query`, `src/agent`), OpenAPI contract (`docs/openapi/`), and Terraform child module (`infra/terraform/modules/*`) is covered by dedicated automated `tests/test_*.py` suites executed locally via `make test` and in Cloud Build CI (`infra/cloudbuild/build-images.yaml`).  
+  - **1-to-1 Architectural Layer & Pillar Verification:** Every backend package, OpenAPI contract (`docs/openapi/`), and Terraform child module (`infra/terraform/modules/*`) is backed by dedicated automated test suites run locally via `make test` and inside Cloud Build CI.<br />
     — *Implemented in [`tests/test_auth.py`](tests/test_auth.py), [`tests/test_storage.py`](tests/test_storage.py), [`tests/test_multi_tenant_api.py`](tests/test_multi_tenant_api.py), [`tests/test_ai_security.py`](tests/test_ai_security.py), [`tests/test_compliance.py`](tests/test_compliance.py), [`tests/test_observability.py`](tests/test_observability.py), [`tests/test_availability.py`](tests/test_availability.py), [`tests/test_scalability_elasticity.py`](tests/test_scalability_elasticity.py) & [`tests/test_openapi.py`](tests/test_openapi.py)*
 
 > **Note on Unimplemented Pillars:**
-> - **Automated Load & Performance Benchmarking, Browser UI E2E Tests & Code-Coverage Threshold Gates (*Not Implemented — Relevant*):** While our test suite verifies concurrency ceilings, parallel privacy screening worker pools, and memory eviction logic, a dedicated load-testing tool (such as Locust or k6 stress-testing concurrent PDF uploads and chat streams against live Cloud Run instances), automated browser UI tests (such as Playwright or Cypress for the React dashboard), and automated code-coverage percentage gates in CI are not yet implemented and remain relevant future enhancements.
+> - **Automated Load & Performance Benchmarking, Browser UI E2E Tests & Code-Coverage Threshold Gates (*Not Implemented — Relevant*):** While automated tests verify concurrency caps, parallel screening pools, and cache eviction logic, dedicated live load testing (such as Locust or k6), automated browser UI tests (such as Playwright or Cypress), and CI code-coverage percentage gates are not yet implemented and remain relevant future enhancements.
 
 ---
 
@@ -409,156 +409,158 @@ Quality, security, OpenAPI contract fidelity, and multi-tenant isolation are ver
 
 ### 1. Configuration Management
 
-All runtime, security, scaling, and frontend settings are externalized from application code and automatically adapt across local development and cloud environments:
+All runtime, security, scaling, and frontend settings are kept separate from application code and automatically adapt between local development and cloud deployments:
 
 - **1.1 Pillar 1 — Externalized Configuration**
-  - **Centralized Backend Configuration Module & `.env.example`:** All backend settings—including Google Cloud project and region, authentication/RBAC rules, approved chat and embedding model lists, upload size and chunk limits, AI safety templates, async dispatcher queue bounds, per-user rate limits, collection quotas, and local memory cache caps—are documented in [`.env.example`](.env.example) and parsed through a single validated configuration module rather than hardcoded across files.  
+  - **Centralized Backend Configuration Module & `.env.example`:** All backend settings—including Google Cloud project and region, sign-in and role rules, approved AI model lists, upload size and chunk limits, AI safety templates, background logging queue sizes, user rate limits, collection caps, and local memory cache limits—are documented in [`.env.example`](.env.example) and loaded through one validated configuration module.<br />
     — *Implemented in [`.env.example`](.env.example) & [`src/core/config.py`](src/core/config.py)*
-  - **Parameterized Terraform Infrastructure Configuration:** Over 85 validated Terraform input variables (with a documented example template) control per-service CPU/memory limits, concurrency ceilings, autoscaling counts, subnet ranges, KMS rotation, Cloud Armor WAF sensitivity/rate limits, VPC-SC toggles, auth flags, alert notification channels, and hybrid uptime check settings without editing HCL code.  
+  - **Parameterized Terraform Infrastructure Configuration:** A total of 88 validated Terraform input variables (paired with an example variable template) control per-service CPU and memory sizing, concurrency caps, autoscaling ceilings, private subnet ranges, encryption key rotation, firewall sensitivity, rate limits, VPC perimeter toggles, sign-in flags, alert channels, and uptime checks without editing infrastructure code.<br />
     — *Provisioned in [`infra/terraform/variables.tf`](infra/terraform/variables.tf), [`infra/terraform/terraform.tfvars.example`](infra/terraform/terraform.tfvars.example) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
-  - **Startup Runtime Configuration for the Web Frontend:** When the frontend container starts on Cloud Run, [`entrypoint-frontend.sh`](infra/docker/entrypoint-frontend.sh) writes `/env-config.js` from container environment variables injected by Terraform—supplying relative API paths, Firebase keys, approved model catalogs, and `ENABLE_EMAIL_AUTH` / `ALLOW_SELF_SIGNUP` UI flags before React boots (falling back to [`frontend/.env.example`](frontend/.env.example) Vite vars locally).  
+  - **Startup Runtime Configuration for the Web Frontend:** When the frontend container boots on Cloud Run, its startup script writes a browser configuration file (`/env-config.js`) from environment variables passed by Terraform—supplying relative API paths, Firebase keys, approved model catalogs, and login UI toggles so disabled sign-in methods never appear in the interface (falling back to local Vite settings during laptop development).<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`infra/docker/entrypoint-frontend.sh`](infra/docker/entrypoint-frontend.sh) & [`frontend/vite.config.js`](frontend/vite.config.js)*  
     — *Called in [`frontend/index.html`](frontend/index.html) & [`frontend/src/firebase.js`](frontend/src/firebase.js)*
 
 - **1.2 Pillar 2 — Environment Separation**
-  - **Automatic Cloud Production Runtime Mode:** When running on Google Cloud Run (`K_SERVICE` environment detection), the backend automatically switches to cloud production defaults—disabling local authentication bypasses, rejecting requests that reference local server file paths, requiring explicit CORS origin allowlists, enabling structured JSON logs and batched Cloud Trace export, and activating CMEK-backed Cloud Storage synchronization.  
+  - **Automatic Cloud Production Runtime Mode:** When running inside Cloud Run, the backend automatically switches into hardened cloud mode—disabling local test-user bypasses, rejecting local server file-path inputs, enforcing explicit browser origin allowlists (CORS), turning on structured JSON logs and batched Cloud Trace export, and enabling encrypted Cloud Storage snapshot sync.<br />
     — *Implemented in [`src/core/config.py`](src/core/config.py), [`src/core/auth.py`](src/core/auth.py), [`src/ingest/routes.py`](src/ingest/routes.py) & [`src/core/storage/paths.py`](src/core/storage/paths.py)*
-  - **Developer-Friendly Local Execution Mode:** When running on a developer's laptop, the backend loads local `.env` settings, supports an optional local test-user identity (`DEV_USER_ID`), automatically disables live Cloud Logging / Cloud Trace RPCs during `unittest`/`pytest` runs, permits localhost browser origins, and stores vector collections on local disk when no Cloud Storage bucket is configured.  
+  - **Developer-Friendly Local Execution Mode:** When running locally on a developer machine, the backend loads `.env` files, supports an optional local test-user identity, automatically disables live Cloud Logging and Cloud Trace calls during automated test runs, allows localhost browser origins, and stores collections on local disk when no Cloud Storage bucket is configured.<br />
     — *Implemented in [`src/core/config.py`](src/core/config.py), [`src/core/auth.py`](src/core/auth.py) & [`src/core/storage/paths.py`](src/core/storage/paths.py)*
 
 - **1.3 Pillar 3 — Feature Flags**
-  - **Runtime Operational & Security Feature Toggles:** Boolean environment flags control opt-in raw PDF archiving (`ARCHIVE_UPLOADS_TO_GCS=false` default), strict token revocation (`AUTH_CHECK_REVOKED=true`), verified-email and explicit RBAC enforcement (`AUTH_REQUIRE_EMAIL_VERIFIED`, `AUTH_REQUIRE_EXPLICIT_ROLE`), retrieval-chunk RAI quarantine (`CHUNK_BLOCK_ON_RAI=false`), fail-closed Model Armor (`MODEL_ARMOR_FAIL_CLOSED`), async Cloud Logging/Trace export (`AUDIT_CLOUD_LOGGING_ENABLED`, `TELEMETRY_CLOUD_LOGGING_ENABLED`, `STRUCTURED_LOGGING`, `CLOUD_TRACE_ENABLED`), and local dev debugging (`AUTH_DISABLED`, `AGENT_CONSOLE_TRACE`, `UVICORN_RELOAD`).  
+  - **Runtime Operational & Security Feature Toggles:** Environment feature flags govern opt-in raw PDF archiving (off by default), live token revocation checks, verified-email and explicit-role enforcement, retrieval-time content-safety blocking strictness, fail-closed Model Armor behavior, background cloud logging and tracing exports, and local development debugging options.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/core/config.py`](src/core/config.py)*
-  - **Conditional Infrastructure Capability Toggles:** Terraform variables toggle email/password login (`enable_email_password_auth=false`), self-signup gating (`disable_user_signup=false`), optional Identity Platform blocking functions, restricted VIP (`use_restricted_googleapis_vip=true`), VPC Flow Logs (`enable_vpc_flow_logs`), Cloud Armor Adaptive Protection & preview mode, declarative VPC-SC (`enable_vpc_sc`, `vpc_sc_dry_run_only`), compliance WORM bucket locking (`audit_log_bucket_locked`), hybrid uptime checks (`enable_uptime_checks`), and shared-project singletons (`manage_project_singletons`).  
+  - **Conditional Infrastructure Capability Toggles:** Terraform switches conditionally enable or lock down email/password login, self-service signups, optional sign-in validation hooks, private Google API routing, VPC Flow Logs, Cloud Armor adaptive DDoS protection, declarative VPC Service Controls (with safe dry-run mode), immutable compliance log bucket locking, production uptime checks, and shared project-wide settings.<br />
     — *Provisioned in [`infra/terraform/variables.tf`](infra/terraform/variables.tf), [`infra/terraform/modules/auth/main.tf`](infra/terraform/modules/auth/main.tf), [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf), [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf), [`infra/terraform/modules/compliance/main.tf`](infra/terraform/modules/compliance/main.tf) & [`infra/terraform/modules/availability/main.tf`](infra/terraform/modules/availability/main.tf)*
 
 > **Note on Unimplemented Pillars:**
-> - **Dynamic Remote Feature-Flag Evaluation Service (*Not Implemented — Relevant*):** Feature flags are currently evaluated from environment variables injected into Cloud Run revisions (requiring a revision update to toggle in production). Integrating a dynamic remote feature-flag service (such as Firebase Remote Config or OpenFeature for live per-tenant or percentage-based rollouts without redeploying containers) is not yet implemented and is a relevant future enhancement.
+> - **Dynamic Remote Feature-Flag Evaluation Service (*Not Implemented — Relevant*):** Feature flags are currently supplied via container environment variables on Cloud Run revisions (requiring a revision rollout to update in production). Adding a dynamic remote flag service (such as Firebase Remote Config or OpenFeature for live per-user or percentage rollouts without redeploying containers) remains a relevant future enhancement.
 
 ---
 
 ### 2. Modularity & Abstraction
 
-The backend is architected around clean package boundaries, versioned OpenAPI 3.1 contracts, swappable AI models, and dependency injection so domain logic, security guardrails, and infrastructure adapters evolve independently:
+The backend is structured around clear package boundaries, versioned OpenAPI 3.1 contracts, swappable AI models, and dependency injection so application features, security guardrails, and infrastructure integrations can evolve independently:
 
 - **2.1 Pillar 1 — Loose Coupling**
-  - **Shared Platform Core Package (`src/core`):** Centralizes cross-cutting platform capabilities—authentication/RBAC, configuration, Cloud Storage synchronization, AI security guardrails, regulatory compliance, and observability—so domain packages never duplicate infrastructure logic.  
+  - **Shared Platform Core Package (`src/core`):** Centralizes shared platform services—authentication and role checks, configuration, Cloud Storage synchronization, AI security guardrails, compliance controls, and observability—so individual feature packages never duplicate infrastructure logic.<br />
     — *Implemented in [`src/core/`](src/core/)*
-  - **Dedicated Document Ingestion Package (`src/ingest`):** Encapsulates multipart PDF upload staging, pre-embedding page PII redaction, overlapping text chunking, and batched ChromaDB indexing without importing search or chat routes.  
+  - **Dedicated Document Ingestion Package (`src/ingest`):** Handles PDF upload staging, pre-embedding page PII redaction, overlapping text chunking, and batched indexing cleanly without depending on search or chat routes.<br />
     — *Implemented in [`src/ingest/`](src/ingest/)*
-  - **Dedicated Collection & Privacy Management Package (`src/manage`):** Encapsulates vector collection listing, collection deletion, and self-service GDPR data inventory and erasure endpoints.  
+  - **Dedicated Collection & Privacy Management Package (`src/manage`):** Handles collection listing, collection deletion, and self-service GDPR data export and account erasure endpoints.<br />
     — *Implemented in [`src/manage/`](src/manage/)*
-  - **Dedicated Direct Search Package (`src/query`):** Encapsulates hybrid semantic and keyword similarity search with threat quarantine and sensitive-data redaction.  
+  - **Dedicated Direct Search Package (`src/query`):** Handles hybrid semantic and keyword similarity search paired with threat quarantine and sensitive-data masking.<br />
     — *Implemented in [`src/query/`](src/query/)*
-  - **Dedicated Conversational Agent Package (`src/agent`):** Encapsulates the stateful LangGraph workflow, dynamic search tool construction, multi-turn conversation memory, and real-time Server-Sent Events streaming.  
+  - **Dedicated Conversational Agent Package (`src/agent`):** Handles the stateful LangGraph workflow, dynamic collection search tools, tenant-scoped conversation memory, and real-time Server-Sent Events streaming.<br />
     — *Implemented in [`src/agent/`](src/agent/)*
-  - **Composable Microservice Application Factory:** A shared FastAPI application factory configures OpenAPI metadata, CORS headers, `RequestCorrelationMiddleware`, `_RequestSpanFlushMiddleware`, `_app_lifespan` dispatcher shutdown hooks, and `async def health_check()` in one place, assembling `ingest-api` and `agent-api` from explicit router lists.  
+  - **Composable Microservice Application Factory:** One shared FastAPI application builder configures OpenAPI documentation, CORS headers, request tracking, end-of-request Cloud Trace batch uploads, clean background-queue shutdowns, and lightweight health checks, assembling `ingest-api` and `agent-api` cleanly from their respective route lists.<br />
     — *Implemented in [`src/core/app_factory.py`](src/core/app_factory.py), [`src/ingest/app.py`](src/ingest/app.py) & [`src/agent/app.py`](src/agent/app.py)*
-  - **Decoupled Context-Variable State Propagation:** Per-request state travels across modules and worker threads (`contextvars.copy_context()`) rather than passing logging, compliance, or telemetry objects through every domain function signature.  
+  - **Decoupled Context-Variable State Propagation:** Per-request identifiers and telemetry state travel automatically across modules and background worker threads without adding logging or compliance arguments to domain functions.<br />
     — *Implemented in [`src/core/context.py`](src/core/context.py), [`src/core/compliance/state.py`](src/core/compliance/state.py) & [`src/core/observability/state.py`](src/core/observability/state.py)*
 
 - **2.2 Pillar 2 — Interface Contracts & OpenAPI Specifications**
-  - **Strict Request/Response Schemas & Checked-In OpenAPI 3.1 Specs:** Every endpoint across `ingest-api` and `agent-api` declares typed Pydantic request/response models (`ErrorResponse`, `HealthResponse`, `IngestRequest`, `IngestResponse`, `QueryRequest`, `QueryResponse`, `CollectionListResponse`, `CollectionDeleteResponse`, `UserDataInventoryResponse`, `UserDataEraseResponse`, `AgentRequest`, `AgentResponse`), SSE response schemas, and `HTTPBearer` (`FirebaseBearerAuth`) security definitions—exported deterministically to [`docs/openapi/ingest-api.openapi.json`](docs/openapi/ingest-api.openapi.json) and [`docs/openapi/agent-api.openapi.json`](docs/openapi/agent-api.openapi.json) and drift-checked by `make check-openapi` and `tests/test_openapi.py`.  
+  - **Strict Request/Response Schemas & Checked-In OpenAPI 3.1 Specs:** Every endpoint across `ingest-api` and `agent-api` enforces strongly typed Pydantic request and response models, streaming event schemas, and bearer-token security definitions exported into checked-in OpenAPI specifications ([`ingest-api`](docs/openapi/ingest-api.openapi.json) and [`agent-api`](docs/openapi/agent-api.openapi.json)) and verified automatically against accidental drift via `make check-openapi`.<br />
     — *Implemented in [`src/core/app_factory.py`](src/core/app_factory.py), [`src/ingest/schemas.py`](src/ingest/schemas.py), [`src/query/schemas.py`](src/query/schemas.py), [`src/manage/schemas.py`](src/manage/schemas.py), [`src/agent/schemas.py`](src/agent/schemas.py) & [`infra/scripts/export_openapi.py`](infra/scripts/export_openapi.py)*  
     — *Verified in [`tests/test_openapi.py`](tests/test_openapi.py)*
-  - **Standardized AI, Embedding & Retriever Interfaces:** Storage, search, and agent modules program against standard LangChain document, embedding, message, and tool interfaces so the retrieval engine works seamlessly with both full ChromaDB hybrid search and lightweight test doubles.  
+  - **Standardized AI, Embedding & Retriever Interfaces:** Storage, search, and agent modules rely on standard LangChain document, embedding, message, and tool interfaces so retrieval logic works consistently across live ChromaDB indexes and lightweight test doubles.<br />
     — *Implemented in [`src/core/storage/chroma.py`](src/core/storage/chroma.py), [`src/agent/tools.py`](src/agent/tools.py) & [`src/agent/graph.py`](src/agent/graph.py)*
 
 - **2.3 Pillar 3 — Model Swappability**
-  - **Dynamic Per-Request Chat Model Switching:** Users and API callers can switch between any approved Vertex AI generative model (`gemini-2.5-flash`, `gemini-2.5-pro`, or `gemini-2.5-flash-lite`) on individual chat requests or expand the model catalog via environment variables without changing application code.  
+  - **Dynamic Per-Request Chat Model Switching:** Users and API clients can switch among approved Vertex AI chat models (`gemini-2.5-flash`, `gemini-2.5-pro`, or `gemini-2.5-flash-lite`) on any chat turn, and operators can expand the allowed list via configuration without changing code.<br />
     — *Implemented in [`src/core/config.py`](src/core/config.py) & [`src/agent/graph.py`](src/agent/graph.py)*  
     — *Called in [`src/agent/schemas.py`](src/agent/schemas.py), [`src/agent/routes.py`](src/agent/routes.py) & [`frontend/src/App.jsx`](frontend/src/App.jsx)*
-  - **Per-Collection Embedding Model Swappability:** Users can choose between multiple Vertex AI embedding architectures (`gemini-embedding-001`, `text-embedding-004`, or `text-embedding-005`) when creating a new collection without modifying storage or retrieval code.  
+  - **Per-Collection Embedding Model Swappability:** Users can pick from approved Vertex AI embedding models (`gemini-embedding-001`, `text-embedding-004`, or `text-embedding-005`) whenever creating a collection without modifying storage or retrieval logic.<br />
     — *Implemented in [`src/core/config.py`](src/core/config.py) & [`src/core/storage/chroma.py`](src/core/storage/chroma.py)*  
     — *Called in [`src/ingest/service.py`](src/ingest/service.py), [`src/query/service.py`](src/query/service.py), [`src/agent/tools.py`](src/agent/tools.py) & [`src/manage/collections.py`](src/manage/collections.py)*
 
 - **2.4 Pillar 4 — Dependency Injection**
-  - **Declarative Authentication & RBAC Injection:** Token verification, tenant extraction, and role checks (`Depends(get_current_user)` and `Depends(require_roles(...))` backed by `HTTPBearer`) are declared directly in FastAPI route signatures rather than duplicated inside endpoint bodies.  
+  - **Declarative Authentication & RBAC Injection:** Login verification, user-ID extraction, and role checks are attached declaratively in FastAPI route signatures rather than duplicated inside individual handlers.<br />
     — *Implemented in [`src/core/auth.py`](src/core/auth.py)*  
     — *Called in [`src/ingest/routes.py`](src/ingest/routes.py), [`src/query/routes.py`](src/query/routes.py), [`src/agent/routes.py`](src/agent/routes.py), [`src/manage/collections.py`](src/manage/collections.py) & [`src/manage/compliance.py`](src/manage/compliance.py)*
-  - **Pluggable Service Factories for Offline Testing:** Core builders—including the FastAPI app factory, LangGraph builder, rate limiter, and storage/AI client factories—accept injected dependencies so the test suite substitutes deterministic in-memory fakes offline.  
+  - **Pluggable Service Factories for Offline Testing:** Core application builders—including the FastAPI app builder, agent graph builder, rate limiters, and storage or AI clients—accept injected dependencies so the entire automated test suite runs offline using deterministic fakes.<br />
     — *Implemented in [`src/core/app_factory.py`](src/core/app_factory.py), [`src/agent/graph.py`](src/agent/graph.py), [`src/core/compliance/policy.py`](src/core/compliance/policy.py), [`src/core/storage/chroma.py`](src/core/storage/chroma.py), [`src/core/storage/gcs_sync.py`](src/core/storage/gcs_sync.py) & [`tests/helpers.py`](tests/helpers.py)*
 
 > **Note on Unimplemented / Non-Relevant Pillars:**
-> - **Multi-Cloud LLM / External Vector Database Adapter Plugins (*Not Implemented — Not Relevant*):** Swapping to non-GCP language model providers or external vector database servers is not relevant to this project's architecture, which is specifically designed around single-region Google Cloud data residency (**Vertex AI** accessed over Private Google Access) and serverless per-tenant **ChromaDB** snapshots synchronized with **Google Cloud Storage**.
+> - **Multi-Cloud LLM / External Vector Database Adapter Plugins (*Not Implemented — Not Relevant*):** Integrating non-GCP model providers or external managed vector servers is intentionally excluded because InteractiveRAG guarantees single-region Google Cloud data residency using **Vertex AI** over Google's private network and per-user **ChromaDB** snapshots stored in **Google Cloud Storage**.
 
 ---
 
 ## IV. [PERFORMANCE & COST OPTIMIZATION]
 
-> *Splitting Performance & Cost Optimization into two dedicated layers—**1. Scalability & Elasticity** (how the platform isolates workloads, scales horizontally, reserves subnet IP headroom, and parallelizes/async-offloads I/O) and **2. Resource Efficiency** (how the platform right-sizes compute, scales to zero, reuses warm caches, bounds RAM usage, and minimizes storage/network overhead)—separates capacity scaling concerns from cost and resource optimization.*
+> *Splitting Performance & Cost Optimization into two dedicated layers—**1. Scalability & Elasticity** (how the platform separates workloads, scales automatically, reserves private subnet capacity, and parallelizes work) and **2. Resource Efficiency** (how it right-sizes compute, scales idle containers to zero, reuses warm caches, bounds memory usage, and cuts storage and logging waste)—keeps capacity scaling separate from cost control.*
 
 ### 1. Scalability & Elasticity
 
-InteractiveRAG isolates heavy document indexing from low-latency user queries and scales horizontally on demand across dedicated serverless instances and private `/24` subnets:
+InteractiveRAG separates heavy PDF indexing from fast interactive chat and scales horizontally on demand across isolated microservices and private subnets:
 
 - **1.1 Pillar 1 — Workload-Isolated Microservice Packaging (4 Packages Across 2 Backend Services)**
-  - **Dedicated Heavy-Write Ingestion Service (`ingest-api`):** Runs only `src/ingest` (`POST /ingest` and `GET /health`), offloading blocking PDF parsing, Model Armor SDP redaction, and vector indexing into worker threads via `asyncio.to_thread()` so `/health` probes never block during large multi-PDF uploads.  
+  - **Dedicated Heavy-Write Ingestion Service (`ingest-api`):** Handles only PDF uploads and health checks, running PDF text extraction, privacy redaction, and vector/keyword indexing on background worker threads so health checks remain instant during large uploads.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/ingest/routes.py`](src/ingest/routes.py) & [`src/ingest/upload_parser.py`](src/ingest/upload_parser.py)*  
     — *Called in [`src/ingest/app.py`](src/ingest/app.py)*
-  - **Unified Interactive Read, Management & Agent Service (`agent-api`):** Co-locates collection management (`src/manage`), direct similarity search (`src/query`), and multi-turn agent chat (`src/agent`) on a single interactive service so searches and follow-up chat turns share the same warm local vector cache, unified query rate limiter, and atomic GDPR data erasure workflow.  
+  - **Unified Interactive Read, Management & Agent Service (`agent-api`):** Groups collection management, direct similarity search, privacy controls, and multi-turn AI chat into a single low-latency service so follow-up turns reuse warm local vector and keyword caches, share one query rate limiter, and coordinate full data erasure cleanly.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/agent/routes.py`](src/agent/routes.py), [`src/query/routes.py`](src/query/routes.py) & [`src/manage/routes.py`](src/manage/routes.py)*  
     — *Called in [`src/agent/app.py`](src/agent/app.py)*
 
 - **1.2 Pillar 2 — Horizontal Autoscaling, Concurrency Tuning & VPC Subnet Headroom**
-  - **Workload-Tuned Per-Container Concurrency Limits:** Each Cloud Run service enforces a per-container request concurrency ceiling matched to its workload—`4` concurrent uploads per container on `ingest-api`, `32` concurrent interactive requests per container on `agent-api`, and `80` concurrent requests on `frontend`.  
+  - **Workload-Tuned Per-Container Concurrency Limits:** Each Cloud Run service sets a per-container concurrency limit matched to its workload—`4` concurrent uploads per container on `ingest-api`, `32` concurrent interactive requests per container on `agent-api`, and `80` concurrent requests on `frontend`.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf) & [`infra/terraform/variables.tf`](infra/terraform/variables.tf)*
-  - **Service-Specific Horizontal Autoscaling Ceilings:** Cloud Run automatically scales up to service-specific caps—`ingest-api` up to `5` instances (20 concurrent PDF uploads), `agent-api` up to `10` instances (320 concurrent interactive requests), and `frontend` up to `5` instances (400 concurrent requests).  
+  - **Service-Specific Horizontal Autoscaling Ceilings:** Cloud Run scales out automatically up to service-specific caps—up to `5` instances for `ingest-api` (`20` concurrent uploads), `10` instances for `agent-api` (`320` concurrent requests), and `5` instances for `frontend` (`400` concurrent requests).<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf) & [`infra/terraform/variables.tf`](infra/terraform/variables.tf)*
-  - **Expanded `/24` Private VPC Subnets for Scale-Out Headroom:** Both private backend subnets (`ingest-subnet` `10.10.1.0/24` and `agent-subnet` `10.10.2.0/24`) provide 251 usable IP addresses each for serverless Direct VPC Egress during traffic spikes and rolling revisions, paired with a `/28` `psc-subnet` (`10.10.3.0/28`).  
+  - **Expanded `/24` Private VPC Subnets for Scale-Out Headroom:** Dedicated private subnets for ingestion (`10.10.1.0/24`) and agent workloads (`10.10.2.0/24`) each reserve `251` usable internal IP addresses for traffic spikes and rolling updates, paired with a dedicated `/28` private endpoint subnet (`10.10.3.0/28`).<br />
     — *Provisioned in [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf) & [`infra/terraform/variables.tf`](infra/terraform/variables.tf)*  
     — *Called in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
 
 - **1.3 Pillar 3 — Parallel Screening & Non-Blocking Telemetry/Audit Dispatch**
-  - **Multi-Threaded Retrieval & Ingestion Privacy Screening:** Both page-level ingestion PII redaction (`sanitize_ingestion_texts`) and retrieval-time chunk screening (`sanitize_retrieved_documents`) run concurrently across bounded pools of up to 8 worker threads with `contextvars` propagation.  
+  - **Multi-Threaded Retrieval & Ingestion Privacy Screening:** Both pre-indexing page redaction and retrieval-time chunk safety screening process text concurrently across up to `8` worker threads per request while carrying request and trace context automatically.<br />
     — *Implemented in [`src/core/ai_security/armor.py`](src/core/ai_security/armor.py)*  
     — *Called in [`src/ingest/splitter.py`](src/ingest/splitter.py), [`src/query/service.py`](src/query/service.py) & [`src/agent/tools.py`](src/agent/tools.py)*
-  - **Async Cloud Logging Queues & Per-Request Batched Trace Export:** Audit (`audit.py`) and telemetry (`telemetry.py`) publishers offload Cloud Logging RPCs to bounded background queues (`maxsize=1000`, 0 ms linger batch drain, lifespan flush), while Cloud Trace flushes all spans once per request via a cached `TraceServiceClient` (`batch_write_spans`) instead of blocking mid-request.  
+  - **Async Cloud Logging Queues & Per-Request Batched Trace Export:** Compliance audit and AI telemetry writers queue log entries into bounded `1,000`-item background queues flushed cleanly at shutdown rather than blocking user requests, while Cloud Trace exports all spans for a request in one batch at request completion.<br />
     — *Implemented in [`src/core/compliance/audit.py`](src/core/compliance/audit.py), [`src/core/observability/telemetry.py`](src/core/observability/telemetry.py), [`src/core/observability/tracing.py`](src/core/observability/tracing.py) & [`src/core/app_factory.py`](src/core/app_factory.py)*
 
 ---
 
 ### 2. Resource Efficiency
 
-Compute, memory, storage, and network bandwidth are optimized so idle infrastructure minimizes cost while active workloads avoid redundant transfers and memory exhaustion:
+Compute, memory, storage, and network bandwidth are tuned so idle services cost near zero while active requests reuse warm caches and avoid redundant data transfers:
 
 - **2.1 Pillar 1 — Compute Right-Sizing & Scale-to-Zero Billing**
-  - **Right-Sized CPU & Memory per Service:** Compute resources match each tier—`2 vCPU / 4 GiB` on `ingest-api`, `2 vCPU / 2 GiB` on `agent-api`, and `1 vCPU / 512 MiB` on `frontend`.  
+  - **Right-Sized CPU & Memory per Service:** Hardware allocations match each service's workload—`2 vCPU / 4 GiB` for memory-intensive PDF ingestion (`ingest-api`), `2 vCPU / 2 GiB` for interactive agent/search (`agent-api`), and `1 vCPU / 512 MiB` for serving static web assets (`frontend`).<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf) & [`infra/terraform/variables.tf`](infra/terraform/variables.tf)*
-  - **Scale-to-Zero Idle Instance Elimination & Hybrid Uptime Probing:** All three Cloud Run services configure `min_instances = 0`. In `dev`/`staging`, `enable_uptime_checks` defaults to `false` so every service scales cleanly to zero; in `prod`, hybrid uptime checks probe only `frontend` and `agent_api` (`uptime_check_services = ["frontend", "agent_api"]`, `300s`, 3 US regions) so the heavy `4 GiB` `ingest-api` tier still scales completely to zero when idle.  
+  - **Scale-to-Zero Idle Instance Elimination & Hybrid Uptime Probing:** All three services allow scaling down to `0` idle instances. Development and staging disable synthetic uptime probes for complete scale-to-zero savings; production probes only `frontend` and `agent-api` every `300s` from `3` checker regions (Iowa, Virginia, and Europe), leaving the heavier `4 GiB` `ingest-api` unprobed by default so it scales completely to zero between uploads.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf), [`infra/terraform/modules/availability/main.tf`](infra/terraform/modules/availability/main.tf) & [`infra/terraform/variables.tf`](infra/terraform/variables.tf)*
-  - **Request-Scoped CPU Billing & Startup CPU Boost:** `cpu_idle = true` throttles idle CPU between requests, while `startup_cpu_boost = true` accelerates cold starts without paying for larger steady-state CPUs.  
+  - **Request-Scoped CPU Billing & Startup CPU Boost:** Cloud Run throttles idle CPU between requests while granting extra CPU power during container cold starts, speeding up boot times without paying for oversized steady-state instances.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
 
 - **2.2 Pillar 2 — Session Affinity & Warm In-Memory Cache Reuse**
-  - **Session Affinity for Multi-Turn Conversations:** `session_affinity = true` on `agent-api` keeps sequential user requests on the same warm container instance to maximize `/tmp/chroma_db/{uid}` and `InMemorySaver` reuse.  
+  - **Session Affinity for Multi-Turn Conversations:** Sticky session routing on `agent-api` keeps follow-up chat turns on the same warm container to reuse cached vector and keyword indexes as well as active conversation memory—which automatically expires threads after `30` minutes of inactivity and purges stale threads if a user's workspace is erased.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
-  - **Version-Checked Snapshot Downloads (`version.json`):** Before downloading vector database files from Cloud Storage, the backend checks `version.json` and skips downloads whenever the container's local copy is already up to date.  
+  - **Version-Checked Snapshot Downloads (`version.json`):** Before downloading database files from Cloud Storage, the backend compares a tiny `version.json` marker and skips transferring snapshots whenever the container's local copy is already current.<br />
     — *Implemented in [`src/core/storage/gcs_sync.py`](src/core/storage/gcs_sync.py)*  
     — *Called in [`src/core/storage/chroma.py`](src/core/storage/chroma.py)*
 
 - **2.3 Pillar 3 — Bounded In-Memory Vector Cache Quotas & Eviction**
-  - **Maximum Local Vector Cache Size Cap (512 MiB) & Active-User-Protected LRU Eviction:** Both backend services enforce `CHROMA_TMP_MAX_BYTES` (`512 MiB`) and evict oldest inactive user caches in LRU order while keeping active readers and writers pinned.  
+  - **Maximum Local Vector Cache Size Cap (512 MiB) & Active-User-Protected LRU Eviction:** Backend containers limit local tenant caches to `512 MiB` total and automatically evict the least-recently-used inactive users while pinning active readers and writers in memory.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf) & [`infra/terraform/variables.tf`](infra/terraform/variables.tf)*  
     — *Implemented in [`src/core/storage/locks.py`](src/core/storage/locks.py) & [`src/core/storage/paths.py`](src/core/storage/paths.py)*
-  - **Minimum Free Container Memory Safety Floor (256 MiB):** Enforces `CHROMA_TMP_MIN_FREE_BYTES` (`256 MiB`) before syncing into `/tmp`, evicting inactive caches and closing SQLite handles first to prevent OOM crashes.  
+  - **Minimum Free Container Memory Safety Floor (256 MiB):** Before syncing a user's files into container memory, the backend ensures at least `256 MiB` of free RAM remains, closing idle SQLite handles and evicting inactive user caches first to prevent out-of-memory crashes.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf) & [`infra/terraform/variables.tf`](infra/terraform/variables.tf)*  
     — *Implemented in [`src/core/storage/locks.py`](src/core/storage/locks.py) & [`src/core/storage/paths.py`](src/core/storage/paths.py)*
 
 - **2.4 Pillar 4 — Storage & Network Cost Efficiency**
-  - **Incremental MD5 Checksum File Uploads & Default-Off PDF Archiving:** Uploads compare local MD5 digests against GCS metadata and push only changed blobs, while `ARCHIVE_UPLOADS_TO_GCS=false` avoids storing redundant raw PDF binaries by default.  
+  - **Incremental MD5 Checksum File Uploads & Default-Off PDF Archiving:** Cloud Storage sync compares local MD5 file checksums against cloud metadata and uploads only modified files, while keeping raw PDF archiving turned off by default so redundant binaries are not stored.<br />
     — *Implemented in [`src/core/storage/gcs_sync.py`](src/core/storage/gcs_sync.py) & [`src/ingest/upload_parser.py`](src/ingest/upload_parser.py)*
-  - **Automated 7-Day Archived Object Version Cleanup:** Cloud Storage lifecycle rules automatically delete older archived object versions after 7 days or once 3 newer versions exist.  
+  - **Automated 7-Day Archived Object Version Cleanup:** Cloud Storage lifecycle rules automatically purge noncurrent object versions after `7` days or once `3` newer versions exist.<br />
     — *Provisioned in [`infra/terraform/modules/storage/main.tf`](infra/terraform/modules/storage/main.tf)*
-  - **Frontend Gzip Compression & Long-Lived Static Asset Caching:** Nginx compresses text/JS/JSON assets with Gzip and sets 1-year immutable browser caching headers on fingerprinted bundles while keeping `/env-config.js` uncached.  
+  - **Global Default Log-Bucket Exclusion (No Duplicate Log Billing):** Regional compliance audit, Load Balancer, and operational telemetry logs are explicitly excluded from Google Cloud's built-in global default log bucket so logs are never stored or billed twice.<br />
+    — *Provisioned in [`infra/terraform/modules/compliance/main.tf`](infra/terraform/modules/compliance/main.tf) & [`infra/terraform/modules/observability/main.tf`](infra/terraform/modules/observability/main.tf)*
+  - **Frontend Gzip Compression & Long-Lived Static Asset Caching:** Nginx compresses text, JavaScript, and JSON assets with Gzip and sets `1`-year immutable browser caching headers on fingerprinted bundles while keeping runtime `/env-config.js` uncached.<br />
     — *Implemented in [`infra/docker/nginx.conf.template`](infra/docker/nginx.conf.template)*
 
 > **Note on Unimplemented / Non-Relevant Pillars:**
-> - **GPU Right-Sizing & Spot / Preemptible Compute Usage (*Not Implemented — Not Relevant*):** Provisioning or right-sizing GPUs and Spot/Preemptible virtual machines is not relevant to InteractiveRAG's serverless architecture because all deep-learning inference (Gemini reasoning, dense vector embedding generation, and Model Armor safety screening) is offloaded to fully managed, pay-per-use **Google Cloud Vertex AI** and **Model Armor** regional APIs, while the application tier runs on serverless **Google Cloud Run** containers.
+> - **GPU Right-Sizing & Spot / Preemptible Compute Usage (*Not Implemented — Not Relevant*):** Managing GPU virtual machines or preemptible nodes is not relevant here because all AI inference (Gemini reasoning, embedding generation, and Model Armor safety screening) is offloaded to serverless, pay-per-use **Google Cloud Vertex AI** and **Model Armor** APIs while application services run on **Cloud Run**.
 
 ---
 
@@ -566,60 +568,60 @@ Compute, memory, storage, and network bandwidth are optimized so idle infrastruc
 
 ### 1. Authentication & Authorization
 
-Identity and access controls enforce zero trust across both cloud IAM (custom least-privilege roles and secret-free Terraform state) and application requests (Google OIDC primary default, revocation checking, verified-email/domain allowlists, and RBAC):
+Identity and access controls enforce least privilege across both cloud infrastructure permissions (custom minimal IAM roles and secret-free state) and user requests (Google Sign-In default, token revocation checks, verified-email/domain rules, and role-based access control):
 
 - **1.1 Dedicated Service Accounts**
-  - **Backend Runtime Service Account (`backend_sa`):** Dedicated service account attached exclusively to `ingest-api` and `agent-api` instead of the default compute account.  
+  - **Backend Runtime Service Account:** Dedicated identity attached strictly to the `ingest-api` and `agent-api` Cloud Run services rather than a shared default compute account.<br />
     — *Provisioned in [`infra/terraform/modules/iam/main.tf`](infra/terraform/modules/iam/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
-  - **Frontend Runtime Service Account (`frontend_sa`):** Separate zero-privilege service account attached exclusively to `frontend`.  
+  - **Frontend Runtime Service Account:** Separate zero-privilege service account attached solely to the `frontend` service.<br />
     — *Provisioned in [`infra/terraform/modules/iam/main.tf`](infra/terraform/modules/iam/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
-  - **Deployment & Build Service Account (`TF_DEPLOYER_SA`):** Dedicated deployer service account used by Cloud Build and Terraform automation so operators do not deploy with personal credentials.  
+  - **Deployment & Build Service Account:** Dedicated deployer identity used by Cloud Build and Terraform automation so operators never deploy with broad personal credentials.<br />
     — *Provisioned in [`Makefile`](Makefile)*
-  - **Model Armor Managed Service Agent:** Google-managed service identity provisioned for Model Armor to invoke regional Cloud DLP redaction templates.  
+  - **Model Armor Managed Service Agent:** Google-managed service identity allowing Model Armor to invoke regional Cloud DLP redaction templates on the application's behalf.<br />
     — *Provisioned in [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf)*
 
 - **1.2 Identity & Access Management (IAM)**
-  - **Declarative Role Bindings & Custom Identity Operator Role:** All cloud permissions are defined declaratively, including a least-privilege custom IAM role (`google_project_iam_custom_role.backend_identity_operator`, `<app>_identity_op_<env>`) granting `backend_sa` strictly `firebaseauth.users.get` (needed by `check_revoked=True`) and `firebaseauth.users.delete` (needed by GDPR Art. 17 erasure) rather than broad `roles/firebaseauth.admin`.  
+  - **Declarative Role Bindings & Custom Identity Operator Role:** All cloud permissions are defined in Terraform, including a custom minimal role granting backend containers strictly the ability to check user revocation status and delete accounts during privacy erasure rather than full Identity Platform admin access.<br />
     — *Provisioned in [`infra/terraform/modules/iam/main.tf`](infra/terraform/modules/iam/main.tf) & [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf)*
-  - **Uniform Bucket-Level Access & Public Access Prevention:** The Cloud Storage persistence bucket disables legacy ACLs and enforces public-access prevention.  
+  - **Uniform Bucket-Level Access & Public Access Prevention:** The Cloud Storage persistence bucket disables legacy object permissions (ACLs) and enforces strict public-access blocking.<br />
     — *Provisioned in [`infra/terraform/modules/storage/main.tf`](infra/terraform/modules/storage/main.tf)*
 
 - **1.3 Principle of Least Privilege**
-  - **Zero-Privilege Frontend Service Account:** `frontend_sa` receives zero GCP IAM roles.  
+  - **Zero-Privilege Frontend Service Account:** The frontend container identity carries zero GCP IAM permissions.<br />
     — *Provisioned in [`infra/terraform/modules/iam/main.tf`](infra/terraform/modules/iam/main.tf)*
-  - **Bucket-Scoped Backend Storage & Minimal Project Roles:** `backend_sa` holds `roles/storage.objectUser` scoped strictly to the tenant data bucket (never the Terraform state bucket), plus scoped project roles for Vertex AI, Model Armor, Cloud DLP, Cloud Logging, Cloud Monitoring, Cloud Trace, and `backend_identity_operator`.  
+  - **Bucket-Scoped Backend Storage & Minimal Project Roles:** Backend containers can read and write objects solely inside the tenant persistence bucket (never the Terraform state bucket), paired with minimal project roles for Vertex AI, Model Armor, Cloud DLP, Cloud Logging, Cloud Monitoring, Cloud Trace, and user lookup/deletion.<br />
     — *Provisioned in [`infra/terraform/modules/iam/main.tf`](infra/terraform/modules/iam/main.tf)*
-  - **Deployer Separation of Duties:** `TF_DEPLOYER_SA` receives `roles/cloudkms.admin`, `roles/iam.roleAdmin`, and read-only `roles/orgpolicy.policyViewer` (to run `check_region_policy.py` in Cloud Build), while explicitly denying `roles/orgpolicy.policyAdmin` so deployments can verify—never weaken—Org Policies.  
+  - **Deployer Separation of Duties:** The deployment service account receives KMS, IAM role management, and read-only Organization Policy viewer rights to run pre-deploy regional checks, while intentionally omitting Organization Policy admin access so deployments can verify—never weaken—company guardrails.<br />
     — *Provisioned in [`Makefile`](Makefile)*  
     — *Called in [`infra/scripts/check_region_policy.py`](infra/scripts/check_region_policy.py)*
-  - **Non-Root Container Execution:** Backend Docker containers drop root privileges and run as an unprivileged OS user.  
+  - **Non-Root Container Execution:** Backend Docker containers drop root privileges and run as an unprivileged operating-system user.<br />
     — *Implemented in [`infra/docker/Dockerfile.backend`](infra/docker/Dockerfile.backend)*
 
 - **1.4 User Authentication, Revocation & RBAC Authorization**
-  - **Google OIDC Primary Default & Hardened Identity Platform Config:** Identity Platform (`modules/auth`) defaults to Google Sign-In (`enable_email_password_auth = false`), explicitly disables anonymous (`anonymous.enabled = false`) and phone authentication (`phone_number.enabled = false`), supports `disable_user_signup` for invite-only deployments and optional `blocking_functions` (`beforeCreate` / `beforeSignIn`), and injects `ENABLE_EMAIL_AUTH` / `ALLOW_SELF_SIGNUP` into [`AuthGate.jsx`](frontend/src/AuthGate.jsx) so disabled auth tabs never render.  
+  - **Google Sign-In Default & Hardened Identity Platform Setup:** User login defaults to Google Sign-In (`OAuth 2.0 / OIDC`) with email/password login off unless enabled, explicitly disables anonymous and phone sign-in, supports invite-only signup bans and optional custom verification hooks, and passes UI flags so disabled sign-in tabs never appear in the browser.<br />
     — *Provisioned in [`infra/terraform/modules/auth/main.tf`](infra/terraform/modules/auth/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`frontend/src/firebase.js`](frontend/src/firebase.js) & [`frontend/src/AuthGate.jsx`](frontend/src/AuthGate.jsx)*
-  - **Out-of-Band OAuth Secret Binding (Zero Secrets in `.tfstate`):** [`configure_google_idp.py`](infra/scripts/configure_google_idp.py) (`make configure-oauth`) reads OAuth Web Client ID and Client Secret from Secret Manager strictly in memory and configures Identity Platform Admin v2 directly, eliminating `data "google_secret_manager_secret_version"` from Terraform (enforced by `check_static_policies.py`).  
+  - **Out-of-Band OAuth Secret Binding (Zero Secrets in Terraform State):** Running `make configure-oauth` reads Google OAuth client credentials from Secret Manager strictly in memory and configures Identity Platform directly, so Terraform never reads or stores plaintext OAuth secrets in state (enforced by the static policy gate).<br />
     — *Implemented in [`infra/scripts/configure_google_idp.py`](infra/scripts/configure_google_idp.py), [`infra/terraform/migrations.tf`](infra/terraform/migrations.tf) & [`infra/scripts/check_static_policies.py`](infra/scripts/check_static_policies.py)*
-  - **Cryptographic JWT Verification, Session Revocation & Outage Classification (`HTTPBearer`):** Protected endpoints declare `Security(bearer_scheme)` (`FirebaseBearerAuth`, hiding local `X-Dev-User-Id` via `include_in_schema=False`), verify RS256 signatures and session revocation with `AUTH_CHECK_REVOKED=true` (`check_revoked=True`), classify revoked/invalid/expired tokens as `HTTP 401`, `UserDisabledError` as `HTTP 403` (avoiding client 401 token-refresh loops), and upstream `CertificateFetchError` / `FirebaseError` outages as `HTTP 503`.  
+  - **Cryptographic Token Verification, Session Revocation & Outage Handling:** Protected endpoints require a bearer token in OpenAPI and hide local debug headers in cloud mode, verify token signatures and server-side session revocation on every request, return `HTTP 401` for invalid or revoked tokens, return `HTTP 403` for disabled accounts (avoiding client token-refresh loops), and fail safely with `HTTP 503` if authentication keys cannot be fetched.<br />
     — *Implemented in [`src/core/auth.py`](src/core/auth.py) & [`src/core/config.py`](src/core/config.py)*
-  - **Verified Email, Domain Allowlists & Route-Level RBAC (`viewer` / `user` / `admin`):** Enforces `email_verified=true` (`AUTH_REQUIRE_EMAIL_VERIFIED=true`), optional `AUTH_ALLOWED_EMAIL_DOMAINS` CSV allowlisting, and custom claim roles (`require_roles(*allowed_roles)` with optional `AUTH_REQUIRE_EXPLICIT_ROLE`), permitting `viewer`/`user`/`admin` on read routes (`/query`, `/collections` GET, `/compliance/my-data` GET, `/agent*`) and restricting mutating/erasure routes (`/ingest`, `DELETE /collections/*`, `DELETE /compliance/my-data`) to `user`/`admin`, surfaced in the UI with a dedicated `HTTP 403` Access Denied banner.  
+  - **Verified Email, Domain Allowlists & Role-Based Access Control (RBAC):** Requires verified email addresses by default, supports optional email-domain allowlists, and enforces route-level roles—allowing `viewer`, `user`, and `admin` roles on read and chat endpoints while restricting uploads, collection deletions, and data erasure to `user` and `admin`, with an `HTTP 403` Access Denied banner in the web app.<br />
     — *Implemented in [`src/core/auth.py`](src/core/auth.py) & [`frontend/src/App.jsx`](frontend/src/App.jsx)*
 
 - **1.5 API Key Scoping & Keyless Backend Credentials**
-  - **Keyless Backend Service-to-Service Authentication:** Backend containers authenticate automatically using short-lived Workload Identity / service account tokens rather than static JSON keys.  
+  - **Keyless Backend Service-to-Service Authentication:** Cloud Run containers authenticate to Google Cloud services automatically using short-lived Workload Identity tokens with zero static JSON key files.<br />
     — *Provisioned in [`infra/terraform/modules/iam/main.tf`](infra/terraform/modules/iam/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
-  - **Authorized-Domain & CORS Restrictions:** Browser Firebase auth keys are bound to `authorized_domains` (`lb_domain`, `frontend_deterministic_domain`, and `extra_allowed_origins`), paired with strict backend CORS filtering.  
+  - **Authorized-Domain & CORS Restrictions:** Browser authentication keys are restricted to authorized Load Balancer and frontend hostnames, paired with strict backend cross-origin allowlists.<br />
     — *Provisioned in [`infra/terraform/modules/auth/main.tf`](infra/terraform/modules/auth/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
 
 > **Note on Unimplemented / Intentional Scope Boundaries:**
-> - **Cross-User Shared Workspaces (*Not Implemented — Intentional Scope Boundary*):** While route-level RBAC (`viewer`, `user`, `admin`), verified-email enforcement, and domain allowlists are active, collections and chat threads remain strictly isolated per user (`users/{uid}/`) rather than supporting cross-user shared team workspaces.
+> - **Cross-User Shared Workspaces (*Not Implemented — Intentional Scope Boundary*):** While role-based permissions (`viewer`, `user`, `admin`), verified-email enforcement, and domain allowlists are active, collections and chat threads remain strictly isolated per individual user (`users/{uid}/`) rather than shared across team workspaces.
 
 ---
 
 ### 2. Infrastructure & Network Security
 
-External traffic passes through Cloud Armor WAF at the Load Balancer edge and is blocked from hitting Cloud Run directly, while backend containers execute inside a zero-internet VPC governed by explicit default-deny/allow firewalls, `restricted.googleapis.com` routing, Regional PSC, and optional VPC Service Controls:
+External requests are scrubbed by Cloud Armor WAF at the Load Balancer edge and blocked from reaching Cloud Run directly, while backend containers run inside a zero-internet private VPC governed by default-deny firewalls, private Google API endpoints, Regional Private Service Connect, and optional VPC Service Controls:
 
 <p align="center">
   <img src="docs/diagrams/network-waf-vpcsc-topology.svg" alt="Network Perimeter, Cloud Armor WAF, Zero-Internet VPC, Firewalls &amp; VPC-SC Topology" />
@@ -628,99 +630,99 @@ External traffic passes through Cloud Armor WAF at the Load Balancer edge and is
 </p>
 
 - **2.1 Cloud Armor Edge WAF & Edge Cache Isolation**
-  - **Cloud Armor WAF Policies on All Three Backend Services:** `modules/security` provisions two `CLOUD_ARMOR` policies (`waf` for `frontend_backend` and `agent_backend`; `ingest_waf` for `ingest_backend` with a binary multipart body carve-out on `/api/ingest`) enforcing 9 OWASP CRS v3.3 rules at `sensitivity = 1`, per-IP rate limiting (`deny(429)`), `json_parsing = "STANDARD"`, `log_level = "VERBOSE"`, and optional Layer-7 Adaptive Protection.  
+  - **Cloud Armor WAF Policies on All Three Backend Services:** Two Web Application Firewall policies protect all three services against 9 OWASP attack categories (such as SQL injection, cross-site scripting, and remote code execution), enforce per-IP rate limiting (`HTTP 429`), apply standard JSON parsing, record verbose security logs, support optional adaptive DDoS protection, and include a narrow body-inspection exception on `/api/ingest` so binary PDF uploads succeed while headers and rate limits remain enforced.<br />
     — *Provisioned in [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf) & [`infra/terraform/modules/load_balancer/main.tf`](infra/terraform/modules/load_balancer/main.tf)*
-  - **Disabled Edge Caching & Full Access Logging:** `enable_cdn = false` and `log_config` (`sample_rate = 1.0`) are enabled across all three backend services (`frontend_backend`, `ingest_backend`, `agent_backend`).  
+  - **Disabled Edge Caching & Full Access Logging:** CDN edge caching is turned off and 100% of Load Balancer HTTP requests are logged across all three backend services.<br />
     — *Provisioned in [`infra/terraform/modules/load_balancer/main.tf`](infra/terraform/modules/load_balancer/main.tf)*
 
 - **2.2 Locked-Down Container Ingress**
-  - **Blocking Direct Internet Access to Cloud Run URLs:** All three Cloud Run services set `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"`, rejecting direct internet requests to `*.run.app` at Google's network edge.  
+  - **Blocking Direct Internet Access to Cloud Run URLs:** All three Cloud Run services restrict ingress strictly to the internal Load Balancer path, blocking direct internet traffic to raw `*.run.app` service URLs at Google's network edge.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
 
 - **2.3 Segmented Zero-Internet VPC & Explicit Firewalls**
-  - **Custom Zero-Internet VPC & Segmented Subnets:** The custom VPC deletes the default `0.0.0.0/0` internet route (`delete_default_routes_on_create = true`), isolates `ingest-api` in `ingest-subnet` (`10.10.1.0/24`) and `agent-api` in `agent-subnet` (`10.10.2.0/24`) alongside `psc-subnet` (`10.10.3.0/28`), forces `ALL_TRAFFIC` through Direct VPC Egress with network tags, and supports optional `enable_vpc_flow_logs`.  
+  - **Custom Zero-Internet VPC & Segmented Subnets:** The custom VPC removes the default internet route completely, places ingestion and agent containers into separate private `/24` subnets alongside a `/28` private endpoint subnet, forces 100% of container egress into the VPC under network tags, and supports optional VPC Flow Logs.<br />
     — *Provisioned in [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
-  - **Explicit Default-Deny & Logged Allow VPC Firewalls:** Priority `65534` `deny_all_egress` and `deny_all_ingress` rules (with `INCLUDE_ALL_METADATA` logging) override GCP's implicit allow-all egress (`65535`) and block east-west container lateral movement, while tagged workloads permit TCP `443` solely to `199.36.153.4/30` (priority `1000`), `199.36.153.8/30` (priority `1010`), and `var.psc_subnet_cidr` (priority `1020`).  
+  - **Explicit Default-Deny & Logged Allow VPC Firewalls:** Logged default-deny ingress and egress firewall rules override GCP's implicit allow-all outbound default and block lateral container-to-container movement, permitting tagged backend workloads to send HTTPS traffic (`TCP 443`) solely to Google's private API ranges and the local Model Armor private endpoint subnet.<br />
     — *Provisioned in [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf)*
 
 - **2.4 Private Google Endpoints & Declarative VPC Service Controls (VPC-SC)**
-  - **Restricted VIP (`restricted.googleapis.com`) with Narrow `www.googleapis.com` Override:** `*.googleapis.com.` resolves by default to `restricted.googleapis.com.` (`199.36.153.4/30`) for VPC-SC-compatible APIs, while `private_googleapis_override_hosts = ["www.googleapis.com"]` routes Firebase public x509 signing certificate fetches over `199.36.153.8/30`.  
+  - **Restricted Private Google Endpoints with Narrow Signing-Key Route:** Backend Google Cloud API calls resolve privately to Google's restricted private endpoint (`restricted.googleapis.com`), paired with one narrow private route so backends can still fetch public Firebase token-signing certificates without internet access.<br />
     — *Provisioned in [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf)*
-  - **Regional Private Service Connect & Toggleable VPC-SC Perimeter:** A Regional PSC endpoint and private DNS zone route `modelarmor.<region>.rep.googleapis.com` over private IPs, while `modules/security` supports an optional `google_access_context_manager_service_perimeter` (`enable_vpc_sc = false`, `vpc_sc_dry_run_only = true` dry-run default) wrapping `projects/<project_number>` and data-bearing GCP APIs.  
+  - **Regional Private Service Connect & Toggleable VPC-SC Perimeter:** A Regional Private Service Connect endpoint and private DNS zone keep regional Model Armor calls on private VPC IPs, while an optional VPC Service Controls perimeter (defaulting to safe dry-run mode when enabled) wraps the project and sensitive data APIs against exfiltration.<br />
     — *Provisioned in [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf) & [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf)*
 
 ---
 
 ### 3. Data Protection & Privacy
 
-Data and credentials are protected across their lifecycle through encryption in transit and Cloud KMS CMEK encryption at rest, four-tier data classification, zero-raw-archive defaults, and secret-free infrastructure state:
+Data and credentials are protected throughout their lifecycle using encryption in transit and customer-managed Cloud KMS encryption at rest, four-tier data separation, default-off raw PDF archiving, and secret-free infrastructure state:
 
 - **3.1 Encryption at Rest & in Transit**
-  - **HTTPS/TLS Encryption & Automatic HTTP-to-HTTPS Redirect at the Edge:** External traffic uses a Google-managed SSL/TLS certificate on port `443` with a port `80` `301 Moved Permanently` redirect.  
+  - **HTTPS/TLS Encryption & Automatic HTTP-to-HTTPS Redirect at the Edge:** External traffic uses a Google-managed TLS certificate on port `443` with automatic `301` HTTPS redirects on port `80`.<br />
     — *Provisioned in [`infra/terraform/modules/load_balancer/main.tf`](infra/terraform/modules/load_balancer/main.tf)*
-  - **Encrypted Private Backbone Traffic to Google Cloud APIs:** Internal backend traffic travels over TLS inside Google's private backbone (`restricted.googleapis.com` and Regional PSC).  
+  - **Encrypted Private Backbone Traffic to Google Cloud APIs:** Backend service calls travel encrypted over TLS inside Google's private backbone via Private Google Access and Regional Private Service Connect.<br />
     — *Provisioned in [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
-  - **Regional Cloud KMS CMEK Encryption at Rest (`90`-Day Rotation):** The multi-tenant Cloud Storage persistence bucket (`chroma_persistence`) is encrypted with a dedicated regional symmetric Cloud KMS key (`google_kms_key_ring.storage` + `google_kms_crypto_key.chroma_bucket`, `90`-day automatic rotation, `30`-day scheduled destruction window, GCS service agent IAM binding), while log buckets and Artifact Registry use regional Google-managed AES-256 encryption.  
+  - **Regional Cloud KMS CMEK Encryption at Rest (`90`-Day Rotation):** The tenant persistence bucket in Cloud Storage is encrypted with a regional customer-managed Cloud KMS key that rotates automatically every `90` days (with a `30`-day recovery period before key deletion), while log buckets and Artifact Registry use regional Google-managed encryption.<br />
     — *Provisioned in [`infra/terraform/modules/storage/main.tf`](infra/terraform/modules/storage/main.tf)*
-  - **Ephemeral In-Memory Working Directories & Zero Raw Upload Retention by Default:** On Cloud Run Gen2, `/tmp/chroma_db/{uid}` and `/tmp/uploads/{uid}/{request_id}` reside strictly in volatile RAM-backed `tmpfs` memory, and `ARCHIVE_UPLOADS_TO_GCS` defaults to `"false"` so unredacted binary PDFs are never persisted to GCS unless explicitly enabled.  
+  - **Ephemeral In-Memory Working Directories & Zero Raw Upload Retention by Default:** Temporary container storage uses volatile RAM-backed memory cleared per request, and raw PDF archiving to Cloud Storage defaults to off so unredacted PDF binaries are never retained in cloud storage unless explicitly enabled.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/ingest/upload_parser.py`](src/ingest/upload_parser.py), [`src/core/storage/locks.py`](src/core/storage/locks.py) & [`src/core/compliance/dsar.py`](src/core/compliance/dsar.py)*
 
 - **3.2 Data Classification & Storage Segregation**
-  - **Tier 1 — Restricted Tenant Content:** Redacted vector indexes, conversation threads, and optional opt-in PDF archives are segregated into per-user GCS prefixes (`users/{uid}/`) inside the CMEK-encrypted bucket.  
+  - **Tier 1 — Restricted Tenant Content:** Redacted vector and keyword indexes, conversation threads, and optional opt-in PDF archives are segregated into per-user Cloud Storage folders (`users/{uid}/`) inside the KMS-encrypted bucket.<br />
     — *Provisioned in [`infra/terraform/modules/storage/main.tf`](infra/terraform/modules/storage/main.tf)*  
     — *Implemented in [`src/core/storage/paths.py`](src/core/storage/paths.py) & [`src/agent/memory.py`](src/agent/memory.py)*
-  - **Tier 2 — Confidential Credentials & Identity Material:** OAuth 2.0 client credentials stay exclusively in Secret Manager and Identity Platform (never written into `.tfstate` or container images).  
+  - **Tier 2 — Confidential Credentials & Identity Material:** OAuth 2.0 client credentials stay exclusively in Secret Manager and Identity Platform—never inside Terraform state or container images.<br />
     — *Implemented in [`infra/scripts/configure_google_idp.py`](infra/scripts/configure_google_idp.py) & [`infra/terraform/modules/auth/main.tf`](infra/terraform/modules/auth/main.tf)*
-  - **Tier 3 — Regulated Compliance Audit Records (365-Day Retention):** Compliance audit trails, GCP Data Access Audit Logs (including Cloud KMS), and LB/WAF access logs reside in a dedicated regional Cloud Logging bucket (`365`-day default retention, optional WORM lock).  
+  - **Tier 3 — Regulated Compliance Audit Records (365-Day Retention):** Application audit trails, GCP Data Access Audit Logs (including Cloud KMS), and Load Balancer/WAF access logs are stored in a dedicated regional compliance log bucket with `365`-day default retention and an optional immutable write-once-read-many (WORM) lock.<br />
     — *Provisioned in [`infra/terraform/modules/compliance/main.tf`](infra/terraform/modules/compliance/main.tf)*
-  - **Tier 4 — Operational & AI Telemetry Diagnostics (30-Day Retention):** Operational logs and AI performance metrics reside in a separate regional Cloud Logging bucket (`30`-day default retention).  
+  - **Tier 4 — Operational & AI Telemetry Diagnostics (30-Day Retention):** Operational logs and AI performance metrics live in a separate regional Cloud Logging bucket with `30`-day default retention.<br />
     — *Provisioned in [`infra/terraform/modules/observability/main.tf`](infra/terraform/modules/observability/main.tf)*
 
 - **3.3 Secrets Management**
-  - **In-Memory OAuth Sync & Secret-Free Terraform State:** Sensitive OAuth 2.0 credentials reside solely in Google Cloud Secret Manager and are bound into Identity Platform strictly in memory by [`infra/scripts/configure_google_idp.py`](infra/scripts/configure_google_idp.py) (`make configure-oauth`); `check_static_policies.py` forbids `data "google_secret_manager_secret_version"` anywhere in Terraform HCL so plaintext secrets never enter `.tfstate`.  
+  - **In-Memory OAuth Sync & Secret-Free Terraform State:** Sensitive OAuth credentials reside in Secret Manager and are applied to Identity Platform strictly in memory by [`infra/scripts/configure_google_idp.py`](infra/scripts/configure_google_idp.py) (`make configure-oauth`); static policy checks forbid Terraform from reading Secret Manager secret values so plaintext secrets never enter state files.<br />
     — *Implemented in [`infra/scripts/configure_google_idp.py`](infra/scripts/configure_google_idp.py) & [`infra/scripts/check_static_policies.py`](infra/scripts/check_static_policies.py)*
-  - **Git, Docker & Cloud Build Exclusions:** Local `.env*`, `terraform.tfvars*`, `*.tfstate*`, and credential files are excluded across [`.gitignore`](.gitignore), [`.dockerignore`](.dockerignore), [`.gcloudignore`](.gcloudignore), and [`infra/terraform/.gcloudignore`](infra/terraform/.gcloudignore), while [`.env.example`](.env.example) provides safe non-secret templates.  
+  - **Git, Docker & Cloud Build Exclusions:** Local `.env` files, Terraform variable files, state backups, and credentials are excluded across Git, Docker, and Cloud Build ignore rules, while [`.env.example`](.env.example) provides non-secret templates.<br />
     — *Implemented in [`.gitignore`](.gitignore), [`.dockerignore`](.dockerignore), [`.gcloudignore`](.gcloudignore) & [`.env.example`](.env.example)*
 
 > **Note on Unimplemented Pillars:**
-> - **Application-Layer Per-Tenant Envelope Encryption & Automated Per-Document Sensitivity Tagging (*Not Implemented — Optional Future Enhancements*):** Regional Cloud KMS CMEK (`90`-day rotation) now protects all tenant data at rest in Cloud Storage; adding per-tenant application-layer DEK wrapping inside `gcs_sync.py` or automated document sensitivity classification labels at upload time remain optional future enhancements.
+> - **Application-Layer Per-Tenant Envelope Encryption & Automated Per-Document Sensitivity Tagging (*Not Implemented — Optional Future Enhancements*):** Regional Cloud KMS encryption (`90`-day rotation) already protects all tenant data at rest in Cloud Storage; adding per-user application-level encryption key wrapping or automated sensitivity labels at upload time remain optional future enhancements.
 
 ---
 
 ### 4. AI-Specific Security
 
-Every user question, ingested PDF page, retrieved document chunk, and AI reply flows through a multi-stage AI security and sensitive-data redaction pipeline organized around five pillars:
+Every user question, ingested PDF page, retrieved document passage, and AI answer passes through a multi-stage AI security and sensitive-data redaction pipeline:
 
 - **4.1 Prompt Injection Mitigation & Retrieved-Chunk Quarantine**
-  - **Front-Door Prompt Screening:** Before calling Gemini, `input_guard` screens user prompts with Google Cloud Model Armor (`screen_user_prompt`) for prompt injections, jailbreaks, and malicious URLs.  
+  - **Front-Door Prompt Screening:** Before calling Gemini, incoming user questions are screened with Google Cloud Model Armor to block prompt injections, jailbreaks, and malicious links early.<br />
     — *Provisioned in [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf)*  
     — *Implemented in [`src/core/ai_security/armor.py`](src/core/ai_security/armor.py)*  
     — *Called in [`src/agent/graph.py`](src/agent/graph.py)*
-  - **Retrieved-Chunk Screening & Quarantine (`sanitize_user_prompt`):** Retrieved ChromaDB chunks are screened via Model Armor's **`sanitize_user_prompt`** RPC (`screen_chunk_text` / `sanitize_retrieved_documents`) so indirect prompt injections (`pi_and_jailbreak`), phishing links (`malicious_uri`), and `csam` inside PDF chunks are actively quarantined (`security.chunk_blocked`, `action="quarantined"`, `stage="retrieval"`) while clean chunks from the same search remain usable (and `CHUNK_BLOCK_ON_RAI` defaults to `false`).  
+  - **Retrieved-Chunk Screening & Quarantine:** Passages retrieved from a user's collection are screened via Model Armor's prompt-sanitization API so indirect prompt injections, phishing links, or harmful passages hidden inside PDFs are actively quarantined and logged while safe chunks from the same search remain usable.<br />
     — *Implemented in [`src/core/ai_security/armor.py`](src/core/ai_security/armor.py)*  
     — *Called in [`src/query/service.py`](src/query/service.py) & [`src/agent/tools.py`](src/agent/tools.py)*
-  - **XML Boundary Tagging & Safe Collection Naming:** Clean retrieved chunks are escaped and wrapped in `<retrieved_chunk source="..." page="...">` tags under a strict system instruction hierarchy, while collection/tool identifiers enforce `^[a-zA-Z0-9_-]{1,64}$`.  
+  - **XML Boundary Tagging & Safe Collection Naming:** Clean retrieved passages are escaped and wrapped inside explicit `<retrieved_chunk>` boundary tags under strict system instructions so untrusted PDF text cannot act as instructions, while collection names are restricted to safe alphanumeric characters, hyphens, and underscores (up to `64` characters).<br />
     — *Implemented in [`src/core/ai_security/guardrails.py`](src/core/ai_security/guardrails.py)*  
     — *Called in [`src/agent/tools.py`](src/agent/tools.py) & [`src/agent/graph.py`](src/agent/graph.py)*
 
 - **4.2 Model Access Controls**
-  - **Curated Chat & Embedding Model Allowlists:** Validates all requests against server-enforced `ALLOWED_LLM_MODELS` and `ALLOWED_EMBEDDING_MODELS` catalogs (`HTTP 422` on unapproved models) and locks existing collections to their bound embedding model.  
+  - **Curated Chat & Embedding Model Allowlists:** Every request is checked against server-configured allowlists of approved chat and embedding models (rejecting unapproved models with `HTTP 422`), and each collection stays locked to its original embedding model.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/core/config.py`](src/core/config.py) & [`src/core/ai_security/guardrails.py`](src/core/ai_security/guardrails.py)*
 
 - **4.3 Input & Ingestion Guardrails**
-  - **Query Length, PDF Magic Header & Upload Ceilings:** Caps queries at `4,000` characters, top-$k$ between `1` and `50`, verifies `%PDF-` magic headers, sanitizes filenames, blocks server `pdf_paths` in Cloud Run (`HTTP 403`), and caps uploads at `20 MB` (`HTTP 413`), `10` files, and `1,000` chunks (`HTTP 400`).  
+  - **Query Length, PDF Header Verification & Upload Ceilings:** Caps search and chat inputs at `4,000` characters, limits retrieved result counts between `1` and `50`, verifies genuine `%PDF-` file signatures, sanitizes filenames, blocks local server file-path inputs in cloud deployments (`HTTP 403`), and caps uploads at `20 MB` (`HTTP 413`), `10` files, and `1,000` chunks (`HTTP 400`).<br />
     — *Implemented in [`src/core/ai_security/guardrails.py`](src/core/ai_security/guardrails.py)*  
     — *Called in [`src/ingest/upload_parser.py`](src/ingest/upload_parser.py), [`src/query/schemas.py`](src/query/schemas.py) & [`src/agent/schemas.py`](src/agent/schemas.py)*
 
 - **4.4 Three-Stage Sensitive Data Protection (Cloud DLP) & Output Sanitization**
-  - **Pre-Embedding Page PII Redaction + Retrieval & Output Redaction:** Regional Cloud DLP templates mask emails, phone numbers, credit cards, SSNs, IBANs, GCP API keys, and auth tokens with `[INFO_TYPE]` across **three** stages: (1) extracted PDF page text before chunking/embedding (`sanitize_ingestion_texts`), (2) retrieved document chunks (`sanitize_retrieved_documents`), and (3) final JSON and SSE assistant responses (`sanitize_model_output`), paired with generic sanitized `HTTP 500` error messages.  
+  - **Pre-Embedding Page PII Redaction + Retrieval & Output Redaction:** Regional Cloud DLP templates mask emails, phone numbers, credit cards, Social Security numbers, bank IBANs, GCP API keys, and auth tokens across **three** stages—(1) extracted PDF page text before chunking or embedding, (2) retrieved search passages, and (3) final JSON and streaming responses—alongside generic sanitized `HTTP 500` server errors.<br />
     — *Provisioned in [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/core/ai_security/armor.py`](src/core/ai_security/armor.py) & [`src/core/ai_security/safety.py`](src/core/ai_security/safety.py)*
 
 - **4.5 Content Safety**
-  - **Model Armor Responsible AI Filters & Refusal Fallbacks:** Screens incoming user prompts and outgoing AI responses across Hate Speech, Harassment, Sexually Explicit, and Dangerous Content categories via Google Cloud Model Armor, replacing blocked outputs with standardized user-safe refusal messages (`safety.py`).<br />
+  - **Model Armor Responsible AI Filters & Refusal Fallbacks:** Screens incoming user prompts and outgoing AI answers across hate speech, harassment, sexually explicit, and dangerous content categories via Model Armor, substituting standardized safe refusal messages whenever content is blocked.<br />
     — *Provisioned in [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf)*<br />
     — *Implemented in [`src/core/ai_security/armor.py`](src/core/ai_security/armor.py) & [`src/core/ai_security/safety.py`](src/core/ai_security/safety.py)*<br />
     — *Called in [`src/agent/graph.py`](src/agent/graph.py)*
@@ -729,28 +731,28 @@ Every user question, ingested PDF page, retrieved document chunk, and AI reply f
 
 ### 5. Compliance & Governance
 
-Enterprise governance controls ensure single-region residency, non-blocking SHA-256-hashed audit logs, complete GDPR rights (including Identity account deletion), EU AI Act provenance badges, and fail-closed enforcement:
+Enterprise governance controls enforce single-region data residency, non-blocking hashed audit logs, full GDPR self-service export and deletion rights, EU AI Act transparency badges, and fail-closed safety policies:
 
 - **5.1 Data Residency & Single-Region Pinning**
-  - **Live Organization Policy Verification & Single-Region Validation:** `check_region_policy.py` verifies `constraints/gcp.resourceLocations` live before deploy (both in `make policy-check` and inside Cloud Build `run-terraform.yaml`), while Terraform and `src/core/compliance/residency.py` reject `"global"` and multi-regions (`"us"`, `"eu"`, `"asia"`, `"nam4"`, `"eur4"`) across KMS, storage, DLP, Model Armor, PSC, Cloud Run, and Vertex AI clients.  
+  - **Live Organization Policy Verification & Single-Region Validation:** Both local pre-deploy gates and Cloud Build verify live project Organization Policies before deploying, while Terraform rules and application startup checks reject global or multi-region locations across Cloud KMS, Cloud Storage, Cloud DLP, Model Armor, Private Service Connect, Cloud Run, and Vertex AI.<br />
     — *Provisioned in [`infra/terraform/variables.tf`](infra/terraform/variables.tf), [`infra/terraform/modules/storage/main.tf`](infra/terraform/modules/storage/main.tf), [`infra/terraform/modules/security/main.tf`](infra/terraform/modules/security/main.tf), [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`infra/scripts/check_region_policy.py`](infra/scripts/check_region_policy.py) & [`src/core/compliance/residency.py`](src/core/compliance/residency.py)*
 
 - **5.2 Privacy-Safe Async Audit Logging & GCP Data Access Logs**
-  - **Non-Blocking Async Audit Stream (`interactiverag-audit-<env>`):** `emit_audit_event()` hashes queries (`query_sha256` + `query_chars`) and enqueues structured JSON records onto a bounded background queue (`AUDIT_QUEUE_MAXSIZE=1000`, `AUDIT_BATCH_MAX_SIZE=50`, 0 ms linger drain, `queue.Full`/error stdout fallback, FastAPI lifespan flush) writing to env-scoped `interactiverag-audit-<env>` alongside `ADMIN_READ`/`DATA_READ`/`DATA_WRITE` Cloud Audit Logs (including Cloud KMS) and verbose Cloud Armor/LB HTTP logs archived in the 365-day regional compliance bucket.  
+  - **Non-Blocking Async Audit Stream (`interactiverag-audit-<env>`):** Audit logging hashes user questions with SHA-256 (recording character count without storing raw prompt text) and sends structured records through a `1,000`-item background queue with stdout fallback and clean shutdown flush—stored alongside Google Cloud Data Access Audit Logs (including Cloud KMS) and Load Balancer/WAF access logs in a `365`-day regional compliance bucket and excluded from the global default log bucket so records stay strictly inside the target region.<br />
     — *Provisioned in [`infra/terraform/modules/compliance/main.tf`](infra/terraform/modules/compliance/main.tf), [`infra/terraform/modules/load_balancer/main.tf`](infra/terraform/modules/load_balancer/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/core/compliance/audit.py`](src/core/compliance/audit.py) & [`src/core/observability/logging.py`](src/core/observability/logging.py)*
 
 - **5.3 Regulatory Compliance (GDPR Self-Service Rights & EU AI Act Art. 50 Provenance)**
-  - **GDPR Art. 15 & Art. 17 Full Erasure (Identity Account Deletion + Cross-Instance Memory Invalidation):** `GET /compliance/my-data` exports complete storage, local upload archive, and thread inventories, while `DELETE /compliance/my-data` erases all live and noncurrent GCS versions, local `/tmp` caches, and `{uid}:*` conversation threads **first** before permanently deleting the user's Identity Platform account (`delete_identity_user(uid)`) **last** (leaving identity intact for retries if a storage lock fails and emitting `status="partial_failure"` on identity deletion error). Destroying `version.json`'s `workspace_id` invalidates stale threads on any other warm `agent-api` instance on next sync, and idle threads expire after `MEMORY_TTL_SECONDS` (`1800`s default).<br />
+  - **GDPR Art. 15 & Art. 17 Full Erasure (Identity Account Deletion + Cross-Instance Memory Invalidation):** Users can export a complete inventory of stored collections, archived files, and chat threads (`GET /compliance/my-data`), or permanently erase everything (`DELETE /compliance/my-data`). Erasure deletes all live and noncurrent Cloud Storage versions, local container caches, and user chat threads **first** before deleting the Identity Platform account **last**—keeping retries safe if a storage lock fails, flagging partial failures cleanly, invalidating stale threads across other warm server containers when a workspace ID changes, and expiring idle threads automatically after `30` minutes.<br />
     — *Implemented in [`src/core/compliance/dsar.py`](src/core/compliance/dsar.py), [`src/agent/memory.py`](src/agent/memory.py) & [`src/core/auth.py`](src/core/auth.py)*<br />
     — *Called in [`src/manage/compliance.py`](src/manage/compliance.py) & [`frontend/src/App.jsx`](frontend/src/App.jsx)*
-  - **EU AI Act Art. 50 Provenance Metadata:** Attaches `ComplianceMetadata` to `/agent` JSON and `/agent/stream` SSE completion events (surfaced in the React UI badge for model, region, citations, DLP redaction, and guardrail actions) and distinguishes retrieval-stage chunk quarantines (`action="quarantined"`, `stage="retrieval"`) from terminal blocks (`stage in {"input", "model", "output"}`) so valid grounded answers from clean chunks stay accurately marked `ai_generated=True` and `grounded=True`.<br />
+  - **EU AI Act Art. 50 Provenance Metadata:** Attaches AI transparency metadata to every agent JSON response and live streaming completion event—shown in the web UI badge with the model used, processing region, citation count, DLP redaction status, and guardrail actions—while distinguishing retrieved-chunk quarantines from full response blocks so valid grounded answers from clean passages remain accurately labeled.<br />
     — *Implemented in [`src/core/compliance/provenance.py`](src/core/compliance/provenance.py) & [`src/core/compliance/state.py`](src/core/compliance/state.py)*<br />
     — *Called in [`src/agent/schemas.py`](src/agent/schemas.py), [`src/agent/routes.py`](src/agent/routes.py), [`src/agent/service.py`](src/agent/service.py) & [`frontend/src/App.jsx`](frontend/src/App.jsx)*
 
 - **5.4 Policy Enforcement (Fail-Closed Screening, Rate Limits & Quotas)**
-  - **Fail-Closed Screening, Per-User Sliding Windows & Collection Caps:** `MODEL_ARMOR_FAIL_CLOSED=true` fails closed (`HTTP 503`) across ingestion, query, and agent stages; sliding-window rate limiters cap uploads (`10/min`) and queries (`30/min`, `HTTP 429` + `Retry-After`); collection quotas cap users at `20` collections (`HTTP 403`); and `prod` Cloud Run services enforce `deletion_protection = true`.  
+  - **Fail-Closed Screening, Per-User Sliding Windows & Collection Caps:** Cloud deployments fail closed (`HTTP 503`) if Model Armor screening is unreachable across ingestion, search, or chat; per-user sliding-window limits cap uploads (`10/min`) and queries (`30/min`, returning `HTTP 429` with `Retry-After`); users are capped at `20` collections (`HTTP 403`); and production Cloud Run services enforce deletion protection.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/core/ai_security/armor.py`](src/core/ai_security/armor.py) & [`src/core/compliance/policy.py`](src/core/compliance/policy.py)*
 
@@ -760,100 +762,100 @@ Enterprise governance controls ensure single-region residency, non-blocking SHA-
 
 ### 1. Observability
 
-While compliance audit logging records *who* performed *what* action and *when* for regulatory accountability, the observability layer tracks *how fast*, *at what token cost*, and *with what retrieval and grounding quality* every request executed:
+While compliance audit logging records *who* did *what* and *when* for regulatory accountability, observability tracks *how fast*, *at what token cost*, and *with what search and grounding quality* each request ran:
 
 - **1.1 Structured Logging & Request Correlation**
-  - **Dual-Mode Application Logging & Correlation Middleware:** Emits single-line GCP JSON logs enriched with `X-Request-Id`, `X-Cloud-Trace-Context` `trace_id`, active `span_id`, `service`, and `uid`, scrubbing accidental raw query fields across loggers.  
+  - **Dual-Mode Application Logging & Correlation Middleware:** Emits single-line JSON logs tagged with the request ID, Cloud Trace ID, active span ID, service name, and user ID—and automatically strips any accidental raw user query fields.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/core/context.py`](src/core/context.py), [`src/core/observability/logging.py`](src/core/observability/logging.py) & [`src/core/logger.py`](src/core/logger.py)*
 
 - **1.2 Cloud Monitoring Metrics, Dashboard & Notification-Wired Alerting**
-  - **Env-Scoped Log-Based Metrics & 12-Widget Service-Filtered Dashboard:** `modules/observability` extracts 10 env-scoped metrics (`${var.app_name}-${var.environment}/<metric>`) from `interactiverag-telemetry-<env>` into a 12-widget dashboard charting AI turn latency, TTFT, LLM vs. retrieval latency, token consumption, similarity scores, ungrounded/blocked rates, ingestion throughput, and Cloud Run scaling/CPU/memory/concurrency (strictly filtered by `resource.label.service_name` so `dev` traffic never contaminates `prod`).  
+  - **Env-Scoped Log-Based Metrics & 12-Widget Service-Filtered Dashboard:** Extracts 10 environment-scoped metrics from telemetry logs (excluding those logs from the global default bucket to avoid duplicate storage billing) into a 12-widget Cloud Monitoring dashboard charting agent latency, time-to-first-token, model vs. retrieval latency, token usage, search similarity scores, ungrounded/blocked answers, ingestion throughput, and Cloud Run scaling/CPU/memory/concurrency—strictly filtered by service name so `dev` never pollutes `prod`.<br />
     — *Provisioned in [`infra/terraform/modules/observability/main.tf`](infra/terraform/modules/observability/main.tf)*
-  - **Alert Notification Channels & Non-Blocking Prod Check:** Wires `google_monitoring_notification_channel` (`email` via `alert_notification_emails`, optional `pubsub` via `alert_notification_pubsub_topic`, plus external `alert_notification_channel_ids` keeping Slack/webhook tokens out of `.tfstate`) onto all 5 alert policies (`agent_high_latency_alert`, `cloud_run_memory_saturation_alert`, `cloud_run_5xx_error_rate_alert`, `uptime_check_failure_alert`, and `slo_fast_burn_alert`) with markdown `documentation` blocks and a non-blocking Terraform `check "prod_alert_notification_channels"` warning if no channels are configured in `prod`.  
+  - **Alert Notification Channels & Non-Blocking Prod Check:** Wires email, Pub/Sub, or externally managed notification channels (keeping webhook tokens out of Terraform state) onto all 5 alert policies (high agent latency, container memory saturation, 5xx errors, uptime check failure, and fast error-budget burn) with runbook notes and a non-blocking Terraform warning if production alerts have zero channels configured.<br />
     — *Provisioned in [`infra/terraform/modules/observability/main.tf`](infra/terraform/modules/observability/main.tf) & [`infra/terraform/modules/availability/main.tf`](infra/terraform/modules/availability/main.tf)*
 
 - **1.3 Distributed Tracing & Batched Per-Request Cloud Trace Export**
-  - **Hierarchical Spans & Cached Batched Export (`batch_write_spans`):** `start_span()` records nested stage timings (`gcs_sync`, `chunking`, `embedding`, `input_guard`, `llm`, `retrieval`, `output_guard`) using a thread-safe cached `TraceServiceClient` singleton (`_get_trace_client()`, `reset_trace_client()`) with scrubbed attributes (`<= 32` keys) and error `status` metadata, flushed once per request in `_RequestSpanFlushMiddleware` via `client.batch_write_spans` (`cpu_idle = true` safe).  
+  - **Hierarchical Spans & Cached Batched Export:** Records nested stage timings (storage sync, chunking, embedding, prompt screening, Gemini call, document retrieval, and response screening) using one reused Trace client with scrubbed attributes (up to 32 keys) and error metadata, uploading all spans in one batch when the request completes so Cloud Run's idle CPU throttling never interrupts trace export.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf) & [`infra/terraform/modules/iam/main.tf`](infra/terraform/modules/iam/main.tf)*  
     — *Implemented in [`src/core/observability/tracing.py`](src/core/observability/tracing.py) & [`src/core/app_factory.py`](src/core/app_factory.py)*
 
 - **1.4 AI-Specific Monitoring (Async Telemetry Dispatcher, Tokens & Quality)**
-  - **Non-Blocking Async AI Telemetry (`interactiverag-telemetry-<env>`):** Records per-turn `total_latency_ms`, `ttft_ms`, `stage_latency_ms`, multi-step Gemini tokens, retrieval similarity scores, `quarantined_chunks`, `citation_count`, and `grounded`, dispatching asynchronously via a bounded background queue (`TELEMETRY_QUEUE_MAXSIZE=1000`, 0 ms linger drain, `TELEMETRY_EVENT <json>` stdout fallback, lifespan shutdown flush).  
+  - **Non-Blocking Async AI Telemetry (`interactiverag-telemetry-<env>`):** Tracks total turn latency, time-to-first-token, stage timings, multi-step Gemini token usage, retrieval similarity scores, quarantined chunk counts, citation counts, and grounding status via a bounded `1,000`-item background queue with immediate dispatch, structured stdout fallback, and clean shutdown flush.<br />
     — *Implemented in [`src/core/observability/telemetry.py`](src/core/observability/telemetry.py) & [`src/core/observability/state.py`](src/core/observability/state.py)*
 
 ---
 
 ### 2. Graceful Degradation
 
-The platform handles partial failures, lock contention, and runaway loops cleanly across fallback, retry, and timeout layers:
+The platform recovers cleanly from partial failures, lock contention, and runaway agent loops across fallback, retry, and timeout layers:
 
 - **2.1 Fallback Strategies**
-  - **FTS5 / BM25-to-Dense Search, Recursion Limit & SSE Error Recovery:** Falls back from persisted SQLite FTS5 (`fts.py`) / BM25 hybrid RRF to dense vector search if lexical matching yields no hits or errors, infers legacy collection embedding models from vector dimensions when metadata is absent, catches `GraphRecursionError` (`6` steps default) with a polite clarification prompt, and emits sanitized SSE error events on mid-stream failures.<br />
+  - **Lexical-to-Dense Search, Bounded Agent Steps & Stream Error Recovery:** Falls back smoothly from persisted SQLite FTS5 / BM25 hybrid search to dense vector search if keyword matching returns zero hits or errors, infers missing legacy collection embedding models from vector dimensions, catches runaway multi-step agent loops (default `6`-step ceiling) with a polite prompt asking for clarification, and sends safe error events if a live response stream fails mid-turn.<br />
     — *Implemented in [`src/core/storage/chroma.py`](src/core/storage/chroma.py), [`src/core/storage/fts.py`](src/core/storage/fts.py), [`src/agent/service.py`](src/agent/service.py) & [`src/core/ai_security/safety.py`](src/core/ai_security/safety.py)*
-  - **Queue Overflow & Cloud Logging Stdout Fallbacks:** When audit or telemetry queues saturate (`queue.Full`) or Cloud Logging RPCs fail, records fall back immediately to structured `AUDIT_EVENT` / `TELEMETRY_EVENT` JSON on stdout; Cloud Trace outages are logged once and isolated without interrupting user traffic.  
+  - **Queue Overflow & Cloud Logging Stdout Fallbacks:** When audit or telemetry queues saturate or Cloud Logging API calls fail, events fall back immediately to structured JSON lines on standard output; Cloud Trace failures log once cleanly without interrupting user requests.<br />
     — *Implemented in [`src/core/compliance/audit.py`](src/core/compliance/audit.py), [`src/core/observability/telemetry.py`](src/core/observability/telemetry.py) & [`src/core/observability/tracing.py`](src/core/observability/tracing.py)*
-  - **Auth Error Isolation & DSAR Partial-Failure Recovery:** Separates `UserDisabledError` (`403`) and upstream `FirebaseError`/`CertificateFetchError` (`503`) from `401` token errors to avoid client retry amplification, and deletes storage/memory before Identity Platform accounts in DSAR erasure so lock/storage errors remain safely retryable.  
+  - **Auth Error Isolation & DSAR Partial-Failure Recovery:** Separates disabled accounts (`HTTP 403`) and upstream authentication outages (`HTTP 503`) from expired/invalid tokens (`HTTP 401`) to stop browser token-refresh storms, and deletes Cloud Storage files and chat memory before Identity Platform accounts so storage lock failures remain safely retryable.<br />
     — *Implemented in [`src/core/auth.py`](src/core/auth.py) & [`src/core/compliance/dsar.py`](src/core/compliance/dsar.py)*
 
 - **2.2 Retry Policies**
-  - **Exponential Backoff with Random Jitter on Distributed Storage Locks:** Concurrent writers retry GCS lock acquisition using exponential backoff (`0.25s` to `2.0s`) plus random jitter.  
+  - **Exponential Backoff with Random Jitter on Distributed Storage Locks:** Concurrent writers retry Cloud Storage write-lock acquisition using exponential backoff (`0.25s` up to `2.0s`) plus random jitter to avoid thundering-herd collisions.<br />
     — *Implemented in [`src/core/storage/locks.py`](src/core/storage/locks.py)*
 
 - **2.3 Timeout Handling & Stale-Lock Crash Recovery**
-  - **Bounded Lock Wait (`60s`), Stale Lock TTL (`300s`) & Service Request Timeouts:** Lock acquisition times out cleanly (`HTTP 409`), expired locks from crashed containers recover automatically after `300s`, and Cloud Run sets `300s` request timeouts on backends and `60s` on `frontend`.  
+  - **Bounded Lock Wait (`60s`), Stale Lock TTL (`300s`) & Service Request Timeouts:** Write-lock waits time out cleanly after `60s` (`HTTP 409`), abandoned locks from crashed containers recover automatically after `300s` (`5` minutes), and Cloud Run enforces `300s` request timeouts on backends and `60s` on `frontend`.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf) & [`infra/terraform/variables.tf`](infra/terraform/variables.tf)*  
     — *Implemented in [`src/core/storage/locks.py`](src/core/storage/locks.py)*
 
 > **Note on Unimplemented Pillars:**
-> - **Stateful Upstream Circuit Breakers & Automatic Cross-Model Failover (*Not Implemented — Relevant*):** While the platform enforces pre-flight fail-closed security short-circuiting, exponential backoff with jitter on distributed storage locks, bounded lock and request timeouts with automatic expired-lock crash recovery, and dense-only search fallback, a stateful circuit-breaker state machine and automatic cross-model failover remain relevant future enhancements.
+> - **Stateful Upstream Circuit Breakers & Automatic Cross-Model Failover (*Not Implemented — Relevant*):** While the platform uses fail-closed security gates, exponential backoff with jitter on storage locks, bounded request and lock timeouts with stale-lock recovery, and search fallbacks, adding stateful upstream circuit breakers and automatic failover between Gemini models remain relevant future enhancements.
 
 ---
 
 ### 3. Availability Design
 
-High availability across serverless microservices combines explicit HTTP health probes, deterministic model binding, decoupled storage state, hybrid uptime probing, and error-budget SLOs:
+High availability across serverless microservices combines explicit HTTP health checks, locked per-collection AI models, decoupled Cloud Storage state, hybrid production uptime probes, and error-budget Service Level Objectives:
 
 - **3.1 Health Checks & Explicit Cloud Run Probes**
-  - **Explicit Terraform `startup_probe` & `liveness_probe` Blocks + Responsive Endpoints:** `modules/cloud_run` declares HTTP `startup_probe` and `liveness_probe` blocks targeting `async def health_check()` (`GET /health` on `ingest-api` and `agent-api`, returning `HealthResponse`) and Nginx `GET /healthz` (`access_log off` on `frontend`), while `src/ingest/routes.py` offloads blocking PDF/DLP/indexing work via `asyncio.to_thread()` so `ingest-api` probes never stall during heavy uploads.  
+  - **Explicit Startup & Liveness Probes + Non-Blocking Health Endpoints:** Cloud Run configures HTTP startup and liveness health checks targeting lightweight health endpoints (`/health` on `ingest-api` and `agent-api`, `/healthz` on `frontend`), while PDF parsing, redaction, and indexing run on background worker threads so health checks stay responsive during large uploads.<br />
     — *Provisioned in [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/core/app_factory.py`](src/core/app_factory.py), [`src/ingest/routes.py`](src/ingest/routes.py) & [`infra/docker/nginx.conf.template`](infra/docker/nginx.conf.template)*  
     — *Verified in [`tests/test_availability.py`](tests/test_availability.py), [`tests/test_multi_tenant_api.py`](tests/test_multi_tenant_api.py) & [`tests/test_scalability_elasticity.py`](tests/test_scalability_elasticity.py)*
 
 - **3.2 Model Consistency**
-  - **Per-Collection Embedding Binding & Synchronized Catalogs:** Collections persist their bound embedding model in Chroma metadata (falling back to vector dimensions for legacy collections), while `ALLOWED_LLM_MODELS` and `ALLOWED_EMBEDDING_MODELS` flow from Terraform variables into backends, `/env-config.js`, and `GET /collections`, with Gemini pinned to `temperature=0` and `GOOGLE_CLOUD_LOCATION`.  
+  - **Per-Collection Embedding Binding & Synchronized Catalogs:** Collections persist their bound embedding model in ChromaDB metadata (falling back to vector dimensions for legacy collections), approved chat and embedding model lists flow consistently from Terraform into backends, web config, and collection listings, and Gemini runs deterministically (`temperature = 0`) inside the pinned region.<br />
     — *Provisioned in [`infra/terraform/variables.tf`](infra/terraform/variables.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*  
     — *Implemented in [`src/core/storage/chroma.py`](src/core/storage/chroma.py), [`src/agent/graph.py`](src/agent/graph.py) & [`src/manage/collections.py`](src/manage/collections.py)*
 
 - **3.3 Inter-Service Communication**
-  - **Single-Origin Load Balancer Routing & Decoupled GCS State:** Browser requests traverse one HTTPS Load Balancer origin (`/api/ingest/*`, `/api/agent/*`, `/*`), while `ingest-api` and `agent-api` exchange state asynchronously via atomic `version.json` (`chroma/` + `fts/`) snapshots and `users/{uid}/locks/write.lock` GCS locks over private Google backbone routing (`restricted.googleapis.com` and Regional PSC), correlated end-to-end by `X-Request-Id` and `X-Cloud-Trace-Context` (with `session_affinity = true` on `agent-api`).<br />
+  - **Single-Origin Load Balancer Routing & Decoupled GCS State:** Browser requests share one HTTPS Load Balancer origin (`/api/ingest/*`, `/api/agent/*`, `/*`), while `ingest-api` and `agent-api` exchange collection updates asynchronously via atomic Cloud Storage snapshots (vector + FTS5 keyword indexes) and per-user write locks over Google's private internal network—correlated end-to-end by request and trace headers, with sticky sessions enabled on `agent-api`.<br />
     — *Provisioned in [`infra/terraform/modules/load_balancer/main.tf`](infra/terraform/modules/load_balancer/main.tf), [`infra/terraform/modules/network/main.tf`](infra/terraform/modules/network/main.tf) & [`infra/terraform/modules/cloud_run/main.tf`](infra/terraform/modules/cloud_run/main.tf)*
 
 - **3.4 Hybrid Cloud Monitoring Uptime Checks**
-  - **Prod-Only Hybrid HTTPS Probing (`frontend` + `agent_api`, 3 Checker Regions, `300s`):** Because GCP Cloud Monitoring uptime checks (`<= 900s` interval across `>= 3` regions) keep probed Cloud Run instances warm inside Cloud Run's ~15-minute idle window, `modules/availability` adopts a **Hybrid Prod** policy: `enable_uptime_checks` defaults to `true` only when `environment == "prod"` (disabled in `dev`/`staging` for 100% scale-to-zero), probes `frontend` (`/healthz`) and `agent_api` (`/api/agent/health`) every `300s` across 3 checker regions (`USA_IOWA`, `USA_VIRGINIA`, `EUROPE`), and **omits `ingest_api` by default** so the `4 GiB` ingestion tier scales to zero when idle (while remaining opt-in via `uptime_check_services`).<br />
+  - **Prod-Only Hybrid HTTPS Probing (`frontend` + `agent-api`, 3 Checker Regions, `300s`):** Because periodic uptime checks from multiple regions keep Cloud Run instances warm inside Cloud Run's ~15-minute idle window, InteractiveRAG uses a **Hybrid Prod** probing design: uptime checks run only in production (disabled by default in development and staging for 100% scale-to-zero), probe `frontend` (`/healthz`) and `agent-api` (`/api/agent/health`) every `300s` from `3` regions (`Iowa`, `Virginia`, and `Europe`), and omit the heavy `4 GiB` `ingest-api` by default so ingestion containers scale cleanly to zero when idle.<br />
     — *Provisioned in [`infra/terraform/modules/availability/main.tf`](infra/terraform/modules/availability/main.tf), [`infra/terraform/variables.tf`](infra/terraform/variables.tf) & [`infra/terraform/outputs.tf`](infra/terraform/outputs.tf)*<br />
     — *Verified in [`infra/scripts/check_static_policies.py`](infra/scripts/check_static_policies.py) & [`tests/test_availability.py`](tests/test_availability.py)*
-  - **Quorum-Based Multi-Region Uptime Alerting:** `uptime_check_failure_alert` monitors `monitoring.googleapis.com/uptime_check/check_passed` (`REDUCE_COUNT_FALSE > 1`) across consecutive probe intervals with `alignment_period` and `duration` scaled dynamically from `var.uptime_check_period_seconds` and wired to `notification_channel_ids`.<br />
+  - **Quorum-Based Multi-Region Uptime Alerting:** Uptime alert policies wait for failures across multiple checker regions over consecutive intervals (automatically scaled from the probe interval) before sending alerts to configured notification channels.<br />
     — *Provisioned in [`infra/terraform/modules/availability/main.tf`](infra/terraform/modules/availability/main.tf)*
 
 - **3.5 Declarative Cloud Monitoring SLOs**
-  - **3 Custom Services, 4 Rolling 28-Day SLOs & Fast Burn-Rate Alerting:** Declares `google_monitoring_custom_service` resources for `agent-api`, `ingest-api`, and `frontend`, anchored by 4 declarative 28-day SLOs (`agent-api` availability `99.5%`, `agent-api` latency `95.0% <= 15,000 ms`, `ingest-api` availability `99.5%`, `frontend` availability `99.9%`) and `slo_fast_burn_alert` (`select_slo_burn_rate(..., "60m") > 14.4`) wired to `notification_channel_ids`.  
+  - **3 Custom Services, 4 Rolling 28-Day SLOs & Fast Burn-Rate Alerting:** Defines custom Cloud Monitoring services for `agent-api`, `ingest-api`, and `frontend`, anchored by 4 rolling 28-day Service Level Objectives (`agent-api` `99.5%` availability and `95.0%` of turns within `15,000 ms`, `ingest-api` `99.5%` availability, `frontend` `99.9%` availability) plus a fast error-budget burn alert (`14.4x` over `60` minutes) routed to configured notification channels.<br />
     — *Provisioned in [`infra/terraform/modules/availability/main.tf`](infra/terraform/modules/availability/main.tf)*  
     — *Verified in [`infra/scripts/check_static_policies.py`](infra/scripts/check_static_policies.py) & [`tests/test_availability.py`](tests/test_availability.py)*
 
 - **3.6 SLI / SLO / Reference SLA Hierarchy**
-  - **Defense-in-Depth Reliability Target Hierarchy:** Separates internal SLOs from external Reference SLAs based on serial single-region GCP dependency composition (~99.64% theoretical ceiling):
+  - **Defense-in-Depth Reliability Target Hierarchy:** Separates tighter internal SLO engineering targets from external Reference SLAs based on serial single-region Google Cloud service dependencies (~99.64% theoretical availability ceiling):
 
 | Service | SLI (Measured Indicator) | Internal SLO Target (28-Day Rolling) | 28-Day Error Budget | Burn-Rate / Probe Alerting | Reference External SLA |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`frontend`** (React SPA + Nginx) | Non-`5xx` HTTP requests / total requests (`run.googleapis.com/request_count`) + `/healthz` HTTPS probe (`prod`) | **99.9%** (`0.999`) | 0.1% (~40.3 min / 28d) | `select_slo_burn_rate(60m) > 14.4x` + 3-region `/healthz` probe | **99.5%** (~201.6 min / 28d) |
-| **`agent-api`** (Availability) | Non-`5xx` HTTP requests / total requests (`run.googleapis.com/request_count`) + `/api/agent/health` HTTPS probe (`prod`) | **99.5%** (`0.995`) | 0.5% (~201.6 min / 28d) | `select_slo_burn_rate(60m) > 14.4x` + 3-region `/api/agent/health` probe | **99.0%** (~403.2 min / 28d) |
-| **`agent-api`** (Turn Latency) | Fraction of `agent.query` turns with `total_latency_ms <= 15,000 ms` (`agent_turn_latency_ms` distribution cut) | **95.0%** (`0.95`) | 5.0% of turns | p95 turn latency > 15,000 ms for 5 min (`agent_high_latency_alert`) | **Best-Effort** (non-contractual UX target) |
-| **`ingest-api`** (Availability) | Non-`5xx` HTTP requests / total requests (`run.googleapis.com/request_count`); scale-to-zero by default (optional `/api/ingest/health` probe) | **99.5%** (`0.995`) | 0.5% (~201.6 min / 28d) | `select_slo_burn_rate(60m) > 14.4x` + Cloud Run probes | **99.0%** (~403.2 min / 28d) |
+| **`frontend`** (React SPA + Nginx) | Share of successful (non-`5xx`) HTTP responses + `/healthz` HTTPS probe (`prod`) | **99.9%** (`0.999`) | 0.1% (~40.3 min / 28d) | Fast burn (`60m > 14.4x`) + 3-region `/healthz` probe | **99.5%** (~201.6 min / 28d) |
+| **`agent-api`** (Availability) | Share of successful (non-`5xx`) HTTP responses + `/api/agent/health` HTTPS probe (`prod`) | **99.5%** (`0.995`) | 0.5% (~201.6 min / 28d) | Fast burn (`60m > 14.4x`) + 3-region `/api/agent/health` probe | **99.0%** (~403.2 min / 28d) |
+| **`agent-api`** (Turn Latency) | Share of chat turns finishing in `<= 15,000 ms` | **95.0%** (`0.95`) | 5.0% of turns | p95 turn latency > `15,000 ms` for `5 min` | **Best-Effort** (non-contractual UX target) |
+| **`ingest-api`** (Availability) | Share of successful (non-`5xx`) HTTP responses; scales to zero when idle (optional `/api/ingest/health` probe) | **99.5%** (`0.995`) | 0.5% (~201.6 min / 28d) | Fast burn (`60m > 14.4x`) + Cloud Run health probes | **99.0%** (~403.2 min / 28d) |
 
 > **Note on Unimplemented / Intentional Scope Boundaries:**
-> - **Deep Dependency Readiness Checks (*Intentionally Excluded*):** Explicit Terraform `startup_probe` and `liveness_probe` blocks targeting `/health` and `/healthz` are active on all three Cloud Run services; shallow container checks are intentionally used instead of deep GCS/Vertex `/ready` checks so transient upstream network blips never trigger `SIGKILL` crash-loops.
-> - **Multi-Region Active-Active Failover (*Not Implemented — Intentional Trade-Off*):** The platform is intentionally pinned to a single concrete GCP region to enforce strict data residency (`constraints/gcp.resourceLocations`), relying on Google Cloud's intra-region multi-zone redundancy across Cloud Run and regional Cloud Storage rather than cross-region replication.
+> - **Deep Dependency Readiness Checks (*Intentionally Excluded*):** Explicit startup and liveness health probes targeting `/health` and `/healthz` run on all three Cloud Run services; lightweight container health checks are intentionally preferred over deep dependency checks so brief Cloud Storage or Vertex AI hiccups never cause container restart loops.
+> - **Multi-Region Active-Active Failover (*Not Implemented — Intentional Trade-Off*):** The platform is pinned to one concrete GCP region to guarantee strict single-region data residency, relying on Google Cloud's built-in multi-zone redundancy across Cloud Run and regional Cloud Storage rather than cross-region replication.
 
 ---
 
