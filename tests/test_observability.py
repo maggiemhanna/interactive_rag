@@ -1153,6 +1153,11 @@ class TestPhase5ObservabilityInfrastructureAndStaticPolicies(unittest.TestCase):
         self.assertIn('resource "google_logging_project_sink" "observability_sink"', obs_tf)
         self.assertIn('telemetry_log_id         = "interactiverag-telemetry-${var.environment}"', obs_tf)
         self.assertIn('metric_prefix            = "${var.app_name}-${var.environment}"', obs_tf)
+        self.assertIn(
+            'resource "google_logging_project_exclusion" "exclude_observability_from_default"',
+            obs_tf,
+        )
+        self.assertIn("google_logging_project_sink.observability_sink.filter", obs_tf)
         for metric_name in (
             "agent_turn_latency_ms",
             "agent_ttft_ms",

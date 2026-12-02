@@ -68,7 +68,7 @@ variable "uptime_check_services" {
 variable "uptime_check_selected_regions" {
   description = "Cloud Monitoring checker locations (empty = all 6 global locations, otherwise >= 3 regions)."
   type        = list(string)
-  default     = ["USA_OREGON", "USA_IOWA", "USA_VIRGINIA"]
+  default     = ["USA_IOWA", "USA_VIRGINIA", "EUROPE"]
 }
 
 variable "uptime_check_period_seconds" {

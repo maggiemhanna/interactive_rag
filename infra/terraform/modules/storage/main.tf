@@ -1,5 +1,12 @@
 # ==============================================================================
 # Storage Module — Regional Cloud KMS CMEK & Multi-Tenant ChromaDB GCS Bucket
+#
+# Bucket layout per authenticated user (`uid`):
+#   gs://<bucket>/users/<uid>/version.json              -> Snapshot version (`chroma/` + `fts/`)
+#   gs://<bucket>/users/<uid>/chroma/                   -> ChromaDB `chroma.sqlite3` + HNSW segments
+#   gs://<bucket>/users/<uid>/fts/<collection>.sqlite3  -> Per-collection SQLite FTS5 inverted index
+#   gs://<bucket>/users/<uid>/uploads/                  -> Optional archived PDF uploads
+#   gs://<bucket>/users/<uid>/locks/                    -> Distributed write lock (`write.lock`)
 # ==============================================================================
 
 # ==============================================================================

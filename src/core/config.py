@@ -452,11 +452,6 @@ def get_max_chunks_per_ingest() -> int:
     return _parse_positive_int("MAX_CHUNKS_PER_INGEST", 1000)
 
 
-def get_gemini_safety_threshold() -> str:
-    """Returns the configured Vertex AI Gemini `HarmBlockThreshold` name."""
-    return os.getenv("GEMINI_SAFETY_THRESHOLD", "BLOCK_LOW_AND_ABOVE").strip().upper() or "BLOCK_LOW_AND_ABOVE"
-
-
 def get_google_cloud_location() -> str:
     """Returns the unified single-region GCP location (`GOOGLE_CLOUD_LOCATION`, defaulting to `'us-central1'`)."""
     return os.getenv("GOOGLE_CLOUD_LOCATION", "").strip() or "us-central1"
@@ -514,6 +509,11 @@ def get_chroma_tmp_min_free_bytes() -> int:
     return _parse_non_negative_int("CHROMA_TMP_MIN_FREE_BYTES", 256 * 1024 * 1024)
 
 
+def get_memory_ttl_seconds() -> int:
+    """Returns the idle TTL (in seconds) after which in-memory conversation threads are evicted (`0` disables)."""
+    return _parse_non_negative_int("MEMORY_TTL_SECONDS", 1800)
+
+
 # Module-level snapshots (for direct constant imports; runtime validators call get_* helpers)
 GOOGLE_CLOUD_LOCATION: str = get_google_cloud_location()
 MAX_QUERY_CHARS: int = get_max_query_chars()
@@ -521,7 +521,6 @@ AGENT_RECURSION_LIMIT: int = get_agent_recursion_limit()
 MAX_UPLOAD_MB: int = get_max_upload_mb()
 MAX_FILES_PER_REQUEST: int = get_max_files_per_request()
 MAX_CHUNKS_PER_INGEST: int = get_max_chunks_per_ingest()
-GEMINI_SAFETY_THRESHOLD: str = get_gemini_safety_threshold()
 MODEL_ARMOR_TEMPLATE_ID: str = get_model_armor_template_id()
 MODEL_ARMOR_LOCATION: str = get_model_armor_location()
 MODEL_ARMOR_FAIL_CLOSED: bool = is_model_armor_fail_closed()
@@ -547,7 +546,6 @@ __all__ = [
     "DEFAULT_TELEMETRY_LOG_NAME",
     "FALSE_ENV_VALUES",
     "GCP_REGION_PATTERN",
-    "GEMINI_SAFETY_THRESHOLD",
     "GOOGLE_CLOUD_LOCATION",
     "INGEST_PORT",
     "MAX_CHUNKS_PER_INGEST",
@@ -580,7 +578,6 @@ __all__ = [
     "get_default_llm_model",
     "get_dev_user_id",
     "get_firebase_project_id",
-    "get_gemini_safety_threshold",
     "get_google_cloud_location",
     "get_google_cloud_project",
     "get_local_chroma_root",
@@ -589,6 +586,7 @@ __all__ = [
     "get_max_files_per_request",
     "get_max_query_chars",
     "get_max_upload_mb",
+    "get_memory_ttl_seconds",
     "get_model_armor_location",
     "get_model_armor_template_id",
     "get_rate_limit_ingest_per_minute",

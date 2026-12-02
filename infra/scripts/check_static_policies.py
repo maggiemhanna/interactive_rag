@@ -528,8 +528,53 @@ def _check_cloud_run_tf(tf_files: Dict[str, str]) -> List[str]:
     return violations
 
 
+def _check_compliance_tf(tf_files: Dict[str, str]) -> List[str]:
+    """Checks modular compliance resources for regional audit bucket, env-scoped sink, and `_Default` exclusion.
+
+    Args:
+        tf_files: Recursive mapping of relative `.tf` file paths -> contents.
+
+    Returns:
+        List of policy violation messages (empty when compliant).
+    """
+    violations: List[str] = []
+
+    log_sinks = _collect_resources(tf_files, "google_logging_project_sink")
+    if "compliance_audit_sink" not in log_sinks:
+        violations.append(
+            'Terraform is missing google_logging_project_sink "compliance_audit_sink".'
+        )
+    else:
+        rel_path, audit_sink_body, audit_sink_locals = log_sinks["compliance_audit_sink"]
+        resolved_audit_sink = _resolve_locals_in_text(audit_sink_body, audit_sink_locals)
+        if "interactiverag-audit-${var.environment}" not in resolved_audit_sink:
+            violations.append(
+                f'{rel_path} "compliance_audit_sink" filter must scope interactiverag-audit-${{var.environment}}.'
+            )
+
+    exclusions = _collect_resources(tf_files, "google_logging_project_exclusion")
+    if "exclude_compliance_from_default" not in exclusions:
+        violations.append(
+            'Terraform is missing google_logging_project_exclusion "exclude_compliance_from_default".'
+        )
+    else:
+        rel_path, excl_body, _ = exclusions["exclude_compliance_from_default"]
+        if re.search(
+            r"^\s*disabled\s*=\s*true\b", excl_body, re.MULTILINE | re.IGNORECASE
+        ):
+            violations.append(
+                f'{rel_path} "exclude_compliance_from_default" must not set disabled = true.'
+            )
+        if "compliance_audit_sink.filter" not in excl_body:
+            violations.append(
+                f'{rel_path} "exclude_compliance_from_default" must reference google_logging_project_sink.compliance_audit_sink.filter.'
+            )
+
+    return violations
+
+
 def _check_observability_tf(tf_files: Dict[str, str]) -> List[str]:
-    """Checks observability log buckets, env-scoped log metrics, dashboard, and alert notification channels.
+    """Checks observability log buckets, `_Default` sink exclusion, env-scoped log metrics, dashboard, and alerts.
 
     Args:
         tf_files: Recursive mapping of relative `.tf` file paths -> contents.
@@ -571,16 +616,22 @@ def _check_observability_tf(tf_files: Dict[str, str]) -> List[str]:
                 f'{rel_path} "observability_sink" filter must include interactiverag-telemetry.'
             )
 
-    if "compliance_audit_sink" not in log_sinks:
+    exclusions = _collect_resources(tf_files, "google_logging_project_exclusion")
+    if "exclude_observability_from_default" not in exclusions:
         violations.append(
-            'Terraform is missing google_logging_project_sink "compliance_audit_sink".'
+            'Terraform is missing google_logging_project_exclusion "exclude_observability_from_default".'
         )
     else:
-        rel_path, audit_sink_body, audit_sink_locals = log_sinks["compliance_audit_sink"]
-        resolved_audit_sink = _resolve_locals_in_text(audit_sink_body, audit_sink_locals)
-        if "interactiverag-audit-${var.environment}" not in resolved_audit_sink:
+        rel_path, obs_excl_body, _ = exclusions["exclude_observability_from_default"]
+        if re.search(
+            r"^\s*disabled\s*=\s*true\b", obs_excl_body, re.MULTILINE | re.IGNORECASE
+        ):
             violations.append(
-                f'{rel_path} "compliance_audit_sink" filter must scope interactiverag-audit-${{var.environment}}.'
+                f'{rel_path} "exclude_observability_from_default" must not set disabled = true.'
+            )
+        if "observability_sink.filter" not in obs_excl_body:
+            violations.append(
+                f'{rel_path} "exclude_observability_from_default" must reference google_logging_project_sink.observability_sink.filter.'
             )
 
     log_metrics = _collect_resources(tf_files, "google_logging_metric")
@@ -667,6 +718,20 @@ def _check_availability_tf(tf_files: Dict[str, str]) -> List[str]:
         if not re.search(r"^\s*validate_ssl\s*=\s*true\s*$", check_body, re.MULTILINE):
             violations.append(
                 f'{rel_path} uptime check "{check_name}" must enforce validate_ssl = true.'
+            )
+        if not re.search(
+            r"^\s*count\s*=\s*var\.enable_uptime_checks\b", check_body, re.MULTILINE
+        ):
+            violations.append(
+                f'{rel_path} uptime check "{check_name}" must gate provisioning via var.enable_uptime_checks.'
+            )
+        if not re.search(
+            r"^\s*selected_regions\s*=\s*local\.selected_regions_or_null\s*$",
+            check_body,
+            re.MULTILINE,
+        ):
+            violations.append(
+                f'{rel_path} uptime check "{check_name}" must configure selected_regions = local.selected_regions_or_null.'
             )
 
     custom_services = _collect_resources(tf_files, "google_monitoring_custom_service")
@@ -992,6 +1057,7 @@ def evaluate_repo_static_policies(repo_root: str) -> Tuple[bool, List[str]]:
     violations.extend(_check_python_config(repo_root))
     violations.extend(_check_terraform_variables(tf_files, infra_dir))
     violations.extend(_check_cloud_run_tf(tf_files))
+    violations.extend(_check_compliance_tf(tf_files))
     violations.extend(_check_observability_tf(tf_files))
     violations.extend(_check_availability_tf(tf_files))
     violations.extend(_check_auth_no_secrets_tf(tf_files))

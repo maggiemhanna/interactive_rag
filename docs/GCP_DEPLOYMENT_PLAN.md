@@ -123,12 +123,13 @@ To keep the deployment and persistence architecture cost-effective, fast, and re
 
 ---
 
-### Phase 3: Per-User CMEK Cloud Storage ↔ ChromaDB Persistence (`src/core/storage/` & `src/manage/`)
-**Goal:** Provide fast local ChromaDB reads and writes backed by durable, lock-protected per-user storage in CMEK-encrypted Cloud Storage.
+### Phase 3: Per-User CMEK Cloud Storage ↔ ChromaDB & FTS5 Persistence (`src/core/storage/` & `src/manage/`)
+**Goal:** Provide fast local ChromaDB + SQLite FTS5 reads and writes backed by durable, lock-protected per-user storage in CMEK-encrypted Cloud Storage.
 
-- [x] **Isolated Tenant Paths, MD5 Delta Sync & Locks (`src/core/storage/`):**
-  - `paths.py`: Map `/tmp/chroma_db/{uid}`, `/tmp/uploads/{uid}`, and `users/{uid}/` GCS prefixes; manage `release_client_cache()`.
-  - `gcs_sync.py`: Compare `version.json`, upload only MD5-changed blobs, delete stale remote blobs, and archive uploads only when `ARCHIVE_UPLOADS_TO_GCS=true`.
+- [x] **Isolated Tenant Paths, SQLite FTS5 Sidecar & Locks (`src/core/storage/`):**
+  - `paths.py`: Map `/tmp/chroma_db/{uid}`, `/tmp/uploads/{uid}`, and `users/{uid}/{version.json, chroma/, fts/, uploads/, locks/write.lock}` GCS prefixes; manage `release_client_cache()`.
+  - `fts.py`: Maintain persisted per-collection SQLite FTS5 inverted indexes (`fts/<collection>.sqlite3`) with hyphen-preserving `unicode61` tokenization and native `bm25()` scoring alongside dense vector search (`chroma.py`).
+  - `gcs_sync.py`: Compare root `version.json`, pull/push `chroma/` and `fts/` incrementally via MD5 delta sync (`uploads/` and `locks/` untouched), and archive uploads locally or in GCS only when `ARCHIVE_UPLOADS_TO_GCS=true`.
   - `locks.py`: Coordinate `user_read_lock(uid)`, `user_write_lock(uid)` (`if_generation_match=0`, `300s` TTL), and `evict_tmp_cache()`.
 - [x] **Collection & DSAR Routes (`src/manage/`):**
   - Expose OpenAPI-typed `GET /collections` (`CollectionListResponse`), `DELETE /collections/{collection_name}` (`CollectionDeleteResponse`), `GET /compliance/my-data` (`UserDataInventoryResponse`), and `DELETE /compliance/my-data` (`UserDataEraseResponse`) with RBAC guards on `agent-api`.

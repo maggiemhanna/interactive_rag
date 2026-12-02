@@ -90,7 +90,7 @@ class TestAvailabilityDesignTerraformAndPolicies(unittest.TestCase):
             self.assertIn(f'content = "{expected_content}"', body)
 
         self.assertIn('default     = ["frontend", "agent_api"]', self.variables_tf)
-        self.assertIn('default     = ["USA_OREGON", "USA_IOWA", "USA_VIRGINIA"]', self.variables_tf)
+        self.assertIn('default     = ["USA_IOWA", "USA_VIRGINIA", "EUROPE"]', self.variables_tf)
         self.assertIn("default     = 300", self.variables_tf)
         self.assertIn('(var.environment == "prod")', self.root_main_tf)
 
@@ -177,6 +177,14 @@ class TestAvailabilityDesignTerraformAndPolicies(unittest.TestCase):
             self.assertIn("startup_probe {", svc_body)
             self.assertIn("liveness_probe {", svc_body)
             self.assertIn(f'path = "{probe_path}"', svc_body)
+
+        period_match = re.search(
+            r'variable\s+"uptime_check_period_seconds"\s*\{.*?default\s*=\s*([0-9]+)',
+            self.variables_tf,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(period_match)
+        self.assertEqual(int(period_match.group(1)), 300)
 
         for var_name in (
             "enable_uptime_checks",

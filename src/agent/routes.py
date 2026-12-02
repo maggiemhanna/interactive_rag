@@ -139,6 +139,7 @@ def agent(
 
         # Pre-validate user's synced ChromaDB & collection so missing collections return 404 even when stream=True
         with user_read_lock(uid) as persist_directory:
+            MEMORY_SAVER.sync_user_workspace(uid, persist_directory)
             require_collection(persist_directory, request.collection_name)
 
             if request.stream:
@@ -187,14 +188,14 @@ def agent(
             compliance_meta=compliance_meta,
         )
 
-        return {
-            "status": "success",
-            "query": request.query,
-            "answer": final_answer,
-            "collection_name": request.collection_name,
-            "messages": formatted_messages,
-            "compliance": compliance_meta,
-        }
+        return AgentResponse(
+            status="success",
+            query=request.query,
+            answer=final_answer,
+            collection_name=request.collection_name,
+            messages=formatted_messages,
+            compliance=compliance_meta,
+        ).model_dump()
     except SecurityScreeningUnavailableError as e:
         logger.error(
             f"Fail-closed screening unavailable on /agent for uid='{uid}' (reason={e.reason})."

@@ -241,11 +241,6 @@ variable "allowed_embedding_models" {
   type        = string
 }
 
-variable "gemini_safety_threshold" {
-  description = "Vertex AI Gemini HarmBlockThreshold."
-  type        = string
-}
-
 variable "model_armor_fail_closed" {
   description = "Fail closed with HTTP 503 when Model Armor is unavailable."
   type        = bool

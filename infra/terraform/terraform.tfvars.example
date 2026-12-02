@@ -62,10 +62,9 @@ enable_vpc_sc                                = false
 vpc_sc_dry_run_only                          = true
 vpc_sc_access_policy_id                      = ""
 
-# AI-Specific Security (Model Allowlists, Model Armor, Content Safety & Guardrail Ceilings)
+# AI-Specific Security (Model Allowlists, Model Armor & Guardrail Ceilings)
 allowed_llm_models         = "gemini-2.5-flash,gemini-2.5-pro,gemini-2.5-flash-lite"
 allowed_embedding_models   = "gemini-embedding-001,text-embedding-004,text-embedding-005"
-gemini_safety_threshold    = "BLOCK_LOW_AND_ABOVE"
 model_armor_pi_confidence  = "MEDIUM_AND_ABOVE"
 model_armor_rai_confidence = "MEDIUM_AND_ABOVE"
 chunk_block_on_rai         = false
@@ -96,7 +95,7 @@ alert_notification_channel_ids     = []
 # Leave enable_uptime_checks = null for prod-only synthetic checks; set false for dev/staging scale-to-zero.
 enable_uptime_checks           = null
 uptime_check_services          = ["frontend", "agent_api"]
-uptime_check_selected_regions  = ["USA_OREGON", "USA_IOWA", "USA_VIRGINIA"]
+uptime_check_selected_regions  = ["USA_IOWA", "USA_VIRGINIA", "EUROPE"]
 uptime_check_period_seconds    = 300
 uptime_check_timeout_seconds   = 10
 slo_rolling_period_days        = 28

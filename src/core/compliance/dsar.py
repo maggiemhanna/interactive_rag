@@ -40,6 +40,7 @@ from src.core.storage.paths import (
     get_bucket_name,
     get_upload_user_dir,
     get_user_dir,
+    get_user_uploads_dir,
     release_client_cache,
     user_lock_gcs_blob_name,
 )
@@ -88,6 +89,8 @@ def list_user_memory_threads(uid: str, checkpointer: Optional[Any] = None) -> Li
     safe_uid = validate_uid(uid)
     if checkpointer is None:
         return []
+    if hasattr(checkpointer, "evict_expired"):
+        checkpointer.evict_expired()
     prefix = f"{safe_uid}:"
     with _memory_lock:
         matched = _collect_matching_thread_ids(prefix, checkpointer)
@@ -112,6 +115,8 @@ def clear_user_memory(uid: str, checkpointer: Optional[Any] = None) -> int:
         matched = _collect_matching_thread_ids(prefix, checkpointer)
         for tid in matched:
             checkpointer.delete_thread(tid)
+        if hasattr(checkpointer, "clear_user_workspace"):
+            checkpointer.clear_user_workspace(safe_uid)
 
     if matched:
         logger.info(
@@ -171,6 +176,8 @@ def get_user_data_inventory(uid: str, checkpointer: Optional[Any] = None) -> Dic
     bucket_name = get_bucket_name()
 
     with user_read_lock(safe_uid) as persist_directory:
+        if checkpointer is not None and hasattr(checkpointer, "sync_user_workspace"):
+            checkpointer.sync_user_workspace(safe_uid, persist_directory)
         col_payload = list_collections(persist_directory)
         raw_details = col_payload.get("details", []) if isinstance(col_payload, dict) else []
         collections = [
@@ -220,6 +227,30 @@ def get_user_data_inventory(uid: str, checkpointer: Optional[Any] = None) -> Dic
                     {
                         "filename": display_name,
                         "blob_name": blob_name,
+                        "size_bytes": size_bytes,
+                        "updated_at": updated_iso,
+                    }
+                )
+    else:
+        local_archive_dir = get_user_uploads_dir(get_user_dir(safe_uid))
+        if os.path.isdir(local_archive_dir):
+            for entry in os.scandir(local_archive_dir):
+                if not entry.is_file():
+                    continue
+                try:
+                    stat_res = entry.stat()
+                    size_bytes = int(stat_res.st_size)
+                    updated_iso = datetime.fromtimestamp(
+                        stat_res.st_mtime, tz=timezone.utc
+                    ).isoformat()
+                except OSError:
+                    size_bytes = 0
+                    updated_iso = None
+                display_name = _ARCHIVE_PREFIX_RE.sub("", entry.name) or entry.name
+                uploaded_pdfs.append(
+                    {
+                        "filename": display_name,
+                        "blob_name": f"users/{safe_uid}/uploads/{entry.name}",
                         "size_bytes": size_bytes,
                         "updated_at": updated_iso,
                     }
@@ -283,16 +314,17 @@ def purge_all_user_data(uid: str, checkpointer: Optional[Any] = None) -> Dict[st
         upload_dir = get_upload_user_dir(safe_uid)
 
         release_client_cache(user_dir)
+        had_archived_uploads = os.path.exists(get_user_uploads_dir(user_dir))
         had_chroma = os.path.exists(user_dir)
         if had_chroma:
             shutil.rmtree(user_dir, ignore_errors=True)
 
-        had_uploads = os.path.exists(upload_dir)
-        if had_uploads:
+        had_tmp_uploads = os.path.exists(upload_dir)
+        if had_tmp_uploads:
             shutil.rmtree(upload_dir, ignore_errors=True)
 
         clear_user_last_used(safe_uid)
-        return had_chroma, had_uploads
+        return had_chroma, (had_tmp_uploads or had_archived_uploads)
 
     def _delete_identity_last(summary: Dict[str, Any]) -> Dict[str, Any]:
         """Deletes the Identity Platform user account after storage/memory erasure succeeds."""

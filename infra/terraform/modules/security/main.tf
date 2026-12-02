@@ -11,58 +11,58 @@ locals {
 
   owasp_waf_rules = {
     sqli = {
-      priority     = 2000
-      ruleset      = "sqli-v33-stable"
-      skip_on_pdf  = true
-      description  = "OWASP CRS v3.3 SQL Injection protection"
+      priority    = 2000
+      ruleset     = "sqli-v33-stable"
+      skip_on_pdf = true
+      description = "OWASP CRS v3.3 SQL Injection protection"
     }
     xss = {
-      priority     = 2100
-      ruleset      = "xss-v33-stable"
-      skip_on_pdf  = true
-      description  = "OWASP CRS v3.3 Cross-Site Scripting (XSS) protection"
+      priority    = 2100
+      ruleset     = "xss-v33-stable"
+      skip_on_pdf = true
+      description = "OWASP CRS v3.3 Cross-Site Scripting (XSS) protection"
     }
     lfi = {
-      priority     = 2200
-      ruleset      = "lfi-v33-stable"
-      skip_on_pdf  = true
-      description  = "OWASP CRS v3.3 Local File Inclusion (LFI) protection"
+      priority    = 2200
+      ruleset     = "lfi-v33-stable"
+      skip_on_pdf = true
+      description = "OWASP CRS v3.3 Local File Inclusion (LFI) protection"
     }
     rfi = {
-      priority     = 2300
-      ruleset      = "rfi-v33-stable"
-      skip_on_pdf  = false
-      description  = "OWASP CRS v3.3 Remote File Inclusion (RFI) protection"
+      priority    = 2300
+      ruleset     = "rfi-v33-stable"
+      skip_on_pdf = false
+      description = "OWASP CRS v3.3 Remote File Inclusion (RFI) protection"
     }
     rce = {
-      priority     = 2400
-      ruleset      = "rce-v33-stable"
-      skip_on_pdf  = true
-      description  = "OWASP CRS v3.3 Remote Code Execution (RCE) protection"
+      priority    = 2400
+      ruleset     = "rce-v33-stable"
+      skip_on_pdf = true
+      description = "OWASP CRS v3.3 Remote Code Execution (RCE) protection"
     }
     methodenforcement = {
-      priority     = 2500
-      ruleset      = "methodenforcement-v33-stable"
-      skip_on_pdf  = false
-      description  = "OWASP CRS v3.3 HTTP Method Enforcement"
+      priority    = 2500
+      ruleset     = "methodenforcement-v33-stable"
+      skip_on_pdf = false
+      description = "OWASP CRS v3.3 HTTP Method Enforcement"
     }
     scannerdetection = {
-      priority     = 2600
-      ruleset      = "scannerdetection-v33-stable"
-      skip_on_pdf  = false
-      description  = "OWASP CRS v3.3 Scanner Detection"
+      priority    = 2600
+      ruleset     = "scannerdetection-v33-stable"
+      skip_on_pdf = false
+      description = "OWASP CRS v3.3 Scanner Detection"
     }
     protocolattack = {
-      priority     = 2700
-      ruleset      = "protocolattack-v33-stable"
-      skip_on_pdf  = true
-      description  = "OWASP CRS v3.3 HTTP Protocol Attack protection"
+      priority    = 2700
+      ruleset     = "protocolattack-v33-stable"
+      skip_on_pdf = true
+      description = "OWASP CRS v3.3 HTTP Protocol Attack protection"
     }
     sessionfixation = {
-      priority     = 2800
-      ruleset      = "sessionfixation-v33-stable"
-      skip_on_pdf  = false
-      description  = "OWASP CRS v3.3 Session Fixation protection"
+      priority    = 2800
+      ruleset     = "sessionfixation-v33-stable"
+      skip_on_pdf = false
+      description = "OWASP CRS v3.3 Session Fixation protection"
     }
   }
 

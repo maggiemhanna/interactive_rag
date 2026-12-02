@@ -49,11 +49,12 @@ Both microservices publish deterministic OpenAPI 3.1 contracts (`docs/openapi/in
 - **`logger.py`**: Configures structured ANSI-colored console logs locally and single-line GCP JSON logging in Cloud Run (`setup_logging`, `format_dict_for_logs`).
 - **`app_factory.py`**: Provides `create_app()` to assemble OpenAPI metadata (`version="1.0.0"`, `description`, `openapi_tags`, `servers`), shared `ErrorResponse` and `HealthResponse` schemas, CORS middleware, `RequestCorrelationMiddleware`, `_RequestSpanFlushMiddleware` (flushing per-request Cloud Trace spans in `finally:` while request CPU is active), `_app_lifespan` shutdown hooks (draining queued audit and telemetry events before SIGTERM), `async def health_check()` (`GET /health`), and an explicit `routers` sequence (`[ingest_router]` on `ingest-api`; `[agent_router, query_router, manage_router]` on `agent-api`).
 
-### `src/core/storage/` - Multi-Tenant Persistence, Incremental Delta Sync & Distributed Locking
-- **`paths.py`**: Isolates per-user local directories (`/tmp/chroma_db/{uid}`, `/tmp/uploads/{uid}`), constructs GCS object prefixes, checkpoints SQLite WAL files, and evicts cached Chroma `SharedSystemClient` registries (`release_client_cache`).
-- **`gcs_sync.py`**: Pulls and pushes per-user ChromaDB snapshots between `/tmp` and `gs://<bucket>/users/{uid}/chroma_db/` with incremental MD5 delta sync (`_compute_file_md5_base64`, uploading only new or changed files and deleting stale remote blobs), `version.json` invalidation, and opt-in PDF upload archiving (`archive_upload`, disabled by default when `ARCHIVE_UPLOADS_TO_GCS=false`).
-- **`locks.py`**: Coordinates per-user `threading.RLock` instances, distributed `if_generation_match=0` GCS write locks with TTL stale-lock recovery (`user_write_lock`, `user_read_lock`), and bounded `/tmp` `tmpfs` LRU cache eviction (`evict_tmp_cache` enforcing `CHROMA_TMP_MAX_BYTES=512 MiB` and `CHROMA_TMP_MIN_FREE_BYTES=256 MiB`).
-- **`chroma.py`**: Instantiates regional Vertex AI `GoogleGenerativeAIEmbeddings`, persists and resolves each collection's bound `embedding_model` in Chroma collection metadata (`get_collection_embedding_model`, `resolve_collection_embedding_model`), executes normalized hybrid search combining dense Chroma vector similarity and `BM25Retriever` (`rank-bm25`) via Reciprocal Rank Fusion (`similarity_search_with_scores`), and manages per-user Chroma collections (`get_vectorstore`, `require_collection`, `list_collections`, `remove_collection`).
+### `src/core/storage/` - Multi-Tenant Persistence, SQLite FTS5, Delta Sync & Distributed Locking
+- **`paths.py`**: Isolates per-user local directories (`users/{uid}/{version.json, uploads/, chroma/, fts/}`, ephemeral `/tmp/uploads/{uid}`), constructs GCS object prefixes, checkpoints `chroma/chroma.sqlite3` WAL files, reads local snapshot `workspace_id`, and evicts cached Chroma `SharedSystemClient` registries (`release_client_cache`).
+- **`fts.py`**: Manages per-collection persisted SQLite FTS5 inverted indexes (`fts/<collection_name>.sqlite3`) with hyphen-preserving `unicode61` tokenization and read-only native `bm25()` lexical queries (`add_documents_to_fts`, `search_fts`, `remove_fts_index`).
+- **`gcs_sync.py`**: Pulls and pushes per-user `chroma/`, `fts/`, and root `version.json` snapshots between `/tmp` and `gs://<bucket>/users/{uid}/` (leaving `uploads/` and `locks/` untouched) with incremental MD5 delta sync (`_compute_file_md5_base64`), `version.json` invalidation, and opt-in PDF archiving via `archive_upload` (disabled by default when `ARCHIVE_UPLOADS_TO_GCS=false`; archives to GCS or `<user_dir>/uploads/` when `ARCHIVE_UPLOADS_TO_GCS=true`).
+- **`locks.py`**: Coordinates per-user `threading.RLock` instances, distributed `if_generation_match=0` GCS write locks (`write.lock`) with TTL stale-lock recovery (`user_write_lock`, `user_read_lock`), and bounded `/tmp` `tmpfs` LRU cache eviction (`evict_tmp_cache` enforcing `CHROMA_TMP_MAX_BYTES=512 MiB` and `CHROMA_TMP_MIN_FREE_BYTES=256 MiB`).
+- **`chroma.py`**: Instantiates regional Vertex AI `GoogleGenerativeAIEmbeddings`, persists and resolves each collection's bound `embedding_model` in Chroma collection metadata (`get_collection_embedding_model`, `resolve_collection_embedding_model`), executes normalized hybrid search combining dense Chroma vector similarity (`chroma/`) and persisted SQLite FTS5 (`fts/<collection_name>.sqlite3`, with single-pass `BM25Retriever` fallback when absent) via Reciprocal Rank Fusion (`similarity_search_with_scores`), and manages per-user collections (`get_vectorstore`, `require_collection`, `list_collections`, `remove_collection`).
 
 ### `src/core/ai_security/` - Model Armor, Chunk Quarantine, Pre-Embedding DLP & Guardrails
 - **`armor.py`**: Executes regional Google Cloud Model Armor + Cloud Data Loss Prevention (SDP) screening across all four stages:
@@ -61,7 +62,7 @@ Both microservices publish deterministic OpenAPI 3.1 contracts (`docs/openapi/in
   2. **Ingestion Page Redaction (`sanitize_ingestion_texts`)**: Redacts sensitive PII/secrets on extracted PDF page text **before** chunk splitting and embedding (with whitespace-safe `<= 32 KB` segmentation and `ThreadPoolExecutor(max_workers=8)`), preventing entities split across chunk boundaries from leaking into Vertex AI embeddings or ChromaDB.
   3. **Retrieved-Chunk Screening & Quarantine (`screen_chunk_text`, `sanitize_chunk_text`, `sanitize_retrieved_documents`)**: Calls Model Armor's **`sanitize_user_prompt`** RPC (instead of `sanitize_model_response`) so untrusted retrieved passages evaluate `pi_and_jailbreak`, `malicious_uri`, `csam`, and SDP concurrently, failing closed on `EXECUTION_SKIPPED` or inspect-only templates. Poisoned chunks are quarantined (`security.chunk_blocked`, recorded with `action="quarantined"`, `stage="retrieval"`) while clean chunks remain available (and `CHUNK_BLOCK_ON_RAI` remains `false` by default to prevent false positives on domain PDFs).
   4. **Final Model Outputs (`sanitize_model_output`)**: Redacts PII/credentials and blocks unsafe replies prior to returning JSON or SSE events.
-- **`safety.py`**: Vertex AI Gemini `HarmBlockThreshold` safety configuration (`get_gemini_safety_settings`), `finish_reason="SAFETY"` refusal detection (`is_safety_blocked`), and standardized user-safe refusal/error messages.
+- **`safety.py`**: Standardized user-safe refusal and fallback error messages shared across Model Armor screening, bounded agent execution, and REST/SSE error responses (`PROMPT_BLOCKED_MESSAGE`, `SAFETY_REFUSAL_MESSAGE`, `RECURSION_LIMIT_MESSAGE`, `SCREENING_UNAVAILABLE_MESSAGE`, `INTERNAL_ERROR_MESSAGE`).
 - **`guardrails.py`**: Server-enforced LLM and embedding model allowlists (`validate_llm_model`, `validate_embedding_model`), collection and tool identifier sanitization (`validate_collection_name`, `safe_tool_name`), query/upload/chunk ceilings (`validate_query_text`, `validate_file_count`, `validate_chunk_count`), PDF file-signature and upload path guardrails (`sanitize_filename`, `validate_pdf_bytes`, `validate_server_pdf_paths`), and XML spotlighting for retrieved chunks (`EMPTY_RETRIEVAL_MARKER`, `format_retrieved_chunks`).
 
 ### `src/core/compliance/` - Data Residency, Async Audit Logging, Provenance & DSAR
@@ -150,9 +151,9 @@ curl -X POST "http://localhost:8000/ingest" \
 ### Core Responsibilities
 `src/agent/` runs the stateful, safety-screened LangGraph RAG workflow and mounts `src/query` + `src/manage` + `src/agent` onto `agent-api`:
 1. **XML-Spotlighted & Threat-Screened Retriever Tool (`tools.py`)**: Queries the user's Chroma collection via hybrid RRF search using its bound `embedding_model`, quarantines poisoned chunks and masks PII concurrently via `sanitize_retrieved_documents()`, records `retrieved_chunks` and `quarantined_chunks` telemetry, and formats clean chunks into `<retrieved_chunk source="..." page="...">` tags via `format_retrieved_chunks` and `safe_tool_name` (`get_retriever_tool`).
-2. **Tenant-Isolated Memory (`memory.py`)**: Owns the `MEMORY_SAVER` (`InMemorySaver`) checkpointer and namespaces checkpoint threads under `{uid}:{thread_id}` (`make_user_thread_id`).
-3. **Safety-Screened LangGraph StateGraph (`graph.py`)**: Compiles `input_guard` $\rightarrow$ `model_call` $\leftrightarrow$ `tools` $\rightarrow$ `output_guard` with regional `ChatGoogleGenerativeAI`, Gemini safety thresholds, and `[source, p.X]` citation rules.
-4. **SSE & Interactive Streaming (`service.py`, `display.py`)**: Streams sanitized message events, tool traces, and EU AI Act Art. 50 `compliance` frames over SSE (`stream_sse`), emits canonical `agent.query` async audit and telemetry events (`emit_agent_query_events`), or renders rich terminal panels (`run_interactive`).
+2. **Tenant-Isolated Memory (`memory.py`)**: Owns `TenantMemorySaver` (`MEMORY_SAVER`, extending `InMemorySaver`), namespaces checkpoint threads under `{uid}:{thread_id}` (`make_user_thread_id`), invalidates cached user threads across Cloud Run instances whenever `version.json`'s `workspace_id` changes (`sync_user_workspace`), and evicts idle threads after `MEMORY_TTL_SECONDS` (`1800`s default).
+3. **Safety-Screened LangGraph StateGraph (`graph.py`)**: Compiles `input_guard` $\rightarrow$ `model_call` $\leftrightarrow$ `tools` $\rightarrow$ `output_guard` with regional `ChatGoogleGenerativeAI` and `[source, p.X]` citation rules.
+4. **SSE Streaming & Audit Publishing (`service.py`, `display.py`)**: Streams sanitized message events, tool traces, and EU AI Act Art. 50 `compliance` frames over SSE (`stream_sse`), emits canonical `agent.query` async audit and telemetry events (`emit_agent_query_events`), and optionally renders rich terminal panels when `AGENT_CONSOLE_TRACE=true`.
 5. **Unified Interactive FastAPI Service (`routes.py`, `app.py`, `schemas.py`)**: Defines `agent_router` (`POST /agent` with `response_model=AgentResponse` + SSE `responses`, and `POST /agent/stream` with `response_class=StreamingResponse`) and mounts `agent_router`, `query_router`, and `manage_router` plus `GET /health` in `app.py`.
 
 ### Auth & Agentic RAG Request Sequence Diagram
@@ -297,14 +298,15 @@ src/
 │   ├── app_factory.py         # FastAPI factory (OpenAPI metadata, CORS, span flush & lifespan shutdown hooks)
 │   ├── storage/
 │   │   ├── __init__.py
-│   │   ├── paths.py           # Per-user /tmp & GCS paths, SQLite WAL & Chroma cache helpers
+│   │   ├── paths.py           # Per-user /tmp & GCS paths, SQLite WAL, workspace_id & cache helpers
+│   │   ├── fts.py             # Persisted per-collection SQLite FTS5 lexical search index
 │   │   ├── gcs_sync.py        # Incremental MD5 delta GCS snapshot pull/push & opt-in PDF archiving
-│   │   ├── locks.py           # Per-user thread RLocks, distributed GCS locks & /tmp LRU eviction
-│   │   └── chroma.py          # Regional Vertex AI embeddings, ChromaDB collection helpers & hybrid RRF search
+│   │   ├── locks.py           # Per-user thread RLocks, distributed write.lock & /tmp LRU eviction
+│   │   └── chroma.py          # Regional Vertex AI embeddings, ChromaDB helpers & FTS5/BM25 RRF search
 │   ├── ai_security/
 │   │   ├── __init__.py
 │   │   ├── armor.py           # Model Armor + Cloud DLP pre-embedding page redaction, chunk quarantine & output screening
-│   │   ├── safety.py          # Gemini HarmBlockThreshold settings & refusal messages
+│   │   ├── safety.py          # Standardized user-safe refusal & fallback error messages
 │   │   └── guardrails.py      # Model allowlists, query/upload/chunk ceilings, XML spotlighting & tool-name sanitization
 │   ├── compliance/
 │   │   ├── __init__.py
@@ -347,7 +349,7 @@ src/
     ├── memory.py              # Tenant-namespaced InMemorySaver checkpointer (`MEMORY_SAVER`)
     ├── tools.py               # Threat-quarantining, DLP-masked Chroma retriever tool with XML spotlighting
     ├── graph.py               # Safety-screened LangGraph StateGraph builder
-    ├── service.py             # Agent event runner, SSE formatter & CLI interactive runner
+    ├── service.py             # Agent event runner & SSE frame generator
     ├── display.py             # Rich terminal message rendering
     ├── routes.py              # FastAPI router (`POST /agent`, `POST /agent/stream` with RBAC & SSE schema)
     └── app.py                 # Agent FastAPI service (`agent_router`, `query_router`, `manage_router`)

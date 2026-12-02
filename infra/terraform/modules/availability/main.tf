@@ -326,7 +326,7 @@ resource "google_monitoring_alert_policy" "uptime_check_failure_alert" {
   }
 
   documentation {
-    content   = "One or more InteractiveRAG HTTPS Load Balancer health endpoints failed synthetic probes from multiple checker regions in environment `${var.environment}`."
+    content   = "One or more InteractiveRAG HTTPS Load Balancer health endpoints (`/healthz`, `/api/ingest/health`, `/api/agent/health`) failed synthetic probes from multiple checker regions across two consecutive probe intervals in environment `${var.environment}`."
     mime_type = "text/markdown"
   }
 }

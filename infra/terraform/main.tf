@@ -62,24 +62,24 @@ module "storage" {
 module "security" {
   source = "./modules/security"
 
-  project_id                                   = var.project_id
-  project_number                               = data.google_project.current.number
-  region                                       = var.region
-  app_name                                     = var.app_name
-  environment                                  = var.environment
-  model_armor_pi_confidence                    = var.model_armor_pi_confidence
-  model_armor_rai_confidence                   = var.model_armor_rai_confidence
-  manage_project_singletons                    = var.manage_project_singletons
-  cloud_armor_waf_sensitivity                  = var.cloud_armor_waf_sensitivity
-  cloud_armor_preview_mode                     = var.cloud_armor_preview_mode
-  cloud_armor_rate_limit_requests_per_min      = var.cloud_armor_rate_limit_requests_per_min
+  project_id                                     = var.project_id
+  project_number                                 = data.google_project.current.number
+  region                                         = var.region
+  app_name                                       = var.app_name
+  environment                                    = var.environment
+  model_armor_pi_confidence                      = var.model_armor_pi_confidence
+  model_armor_rai_confidence                     = var.model_armor_rai_confidence
+  manage_project_singletons                      = var.manage_project_singletons
+  cloud_armor_waf_sensitivity                    = var.cloud_armor_waf_sensitivity
+  cloud_armor_preview_mode                       = var.cloud_armor_preview_mode
+  cloud_armor_rate_limit_requests_per_min        = var.cloud_armor_rate_limit_requests_per_min
   cloud_armor_ingest_rate_limit_requests_per_min = var.cloud_armor_ingest_rate_limit_requests_per_min
-  enable_cloud_armor_adaptive_protection       = var.enable_cloud_armor_adaptive_protection
-  enable_vpc_sc                                = var.enable_vpc_sc
-  vpc_sc_dry_run_only                          = var.vpc_sc_dry_run_only
-  vpc_sc_access_policy_id                      = var.vpc_sc_access_policy_id
-  vpc_sc_restricted_services                   = var.vpc_sc_restricted_services
-  apis_enabled                                 = local.enabled_apis_anchor
+  enable_cloud_armor_adaptive_protection         = var.enable_cloud_armor_adaptive_protection
+  enable_vpc_sc                                  = var.enable_vpc_sc
+  vpc_sc_dry_run_only                            = var.vpc_sc_dry_run_only
+  vpc_sc_access_policy_id                        = var.vpc_sc_access_policy_id
+  vpc_sc_restricted_services                     = var.vpc_sc_restricted_services
+  apis_enabled                                   = local.enabled_apis_anchor
 }
 
 module "compliance" {
@@ -177,7 +177,6 @@ module "cloud_run" {
   archive_uploads_to_gcs        = var.archive_uploads_to_gcs
   allowed_llm_models            = var.allowed_llm_models
   allowed_embedding_models      = var.allowed_embedding_models
-  gemini_safety_threshold       = var.gemini_safety_threshold
   model_armor_fail_closed       = var.model_armor_fail_closed
   chunk_block_on_rai            = var.chunk_block_on_rai
   max_upload_mb                 = var.max_upload_mb

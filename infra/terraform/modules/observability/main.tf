@@ -1,6 +1,6 @@
 # ==============================================================================
-# Observability Module — Regional Bucket, Env-Scoped Sink, Metrics, Dashboard,
-# Notification Channels & Alert Policies
+# Observability Module — Regional Bucket, Env-Scoped Sink, `_Default` Exclusion,
+# Metrics, Dashboard, Notification Channels & Alert Policies
 # ==============================================================================
 
 locals {
@@ -46,19 +46,30 @@ resource "google_logging_project_bucket_config" "observability_telemetry" {
 }
 
 # ==============================================================================
-# 2. Environment-Scoped Observability & Telemetry Log Sink
+# 2. Environment-Scoped Observability & Telemetry Log Sink & `_Default` Exclusion
 # ==============================================================================
 
 resource "google_logging_project_sink" "observability_sink" {
   project     = var.project_id
   name        = "${var.app_name}-observability-sink-${var.environment}"
-  description = "Copies InteractiveRAG (${var.environment}) AI telemetry and service Cloud Run logs into the regional observability bucket."
+  description = "Routes InteractiveRAG (${var.environment}) AI telemetry and service Cloud Run logs into the regional observability bucket."
   destination = "logging.googleapis.com/projects/${var.project_id}/locations/${var.region}/buckets/${google_logging_project_bucket_config.observability_telemetry.bucket_id}"
   filter      = "logName=\"${local.telemetry_log_full_name}\" OR (resource.type=\"cloud_run_revision\" AND ${local.cloud_run_log_service_filter} AND (logName=\"projects/${var.project_id}/logs/run.googleapis.com%2Fstdout\" OR logName=\"projects/${var.project_id}/logs/run.googleapis.com%2Fstderr\"))"
 
   depends_on = [
     google_logging_project_bucket_config.observability_telemetry,
   ]
+}
+
+# Excludes the same telemetry and Cloud Run container streams from the built-in global
+# `_Default` sink so they are stored strictly in `var.region` without 2x ingestion billing.
+# Project-scoped user-defined `google_logging_metric` resources evaluate before sink
+# exclusions and remain unaffected.
+resource "google_logging_project_exclusion" "exclude_observability_from_default" {
+  project     = var.project_id
+  name        = "${var.app_name}-exclude-observability-default-${var.environment}"
+  description = "Prevents duplicating InteractiveRAG telemetry and Cloud Run stdout/stderr logs into the global _Default bucket."
+  filter      = google_logging_project_sink.observability_sink.filter
 }
 
 # ==============================================================================

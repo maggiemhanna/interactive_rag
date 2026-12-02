@@ -171,7 +171,7 @@ output "notification_channel_ids" {
 # ==============================================================================
 
 output "uptime_check_ids" {
-  description = "Cloud Monitoring HTTPS uptime check IDs probing enabled InteractiveRAG services via the Load Balancer."
+  description = "Cloud Monitoring HTTPS uptime check IDs probing enabled InteractiveRAG services via the Load Balancer (null when disabled)."
   value       = module.availability.uptime_check_ids
 }
 
@@ -186,6 +186,6 @@ output "slo_ids" {
 }
 
 output "availability_alert_policy_ids" {
-  description = "Cloud Monitoring alert policy IDs for multi-region uptime failures and SLO error-budget fast burn."
+  description = "Cloud Monitoring alert policy IDs for multi-region uptime failures (null when disabled) and SLO error-budget fast burn."
   value       = module.availability.availability_alert_policy_ids
 }

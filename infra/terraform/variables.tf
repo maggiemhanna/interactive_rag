@@ -453,7 +453,7 @@ variable "vpc_sc_restricted_services" {
 }
 
 # ==============================================================================
-# 7. AI-Specific Security (Model Allowlists, Safety Thresholds & Upload Ceilings)
+# 7. AI-Specific Security (Model Allowlists, Model Armor & Upload Ceilings)
 # ==============================================================================
 
 variable "allowed_llm_models" {
@@ -466,20 +466,6 @@ variable "allowed_embedding_models" {
   description = "Comma-separated allowlist of approved regional Vertex AI embedding models."
   type        = string
   default     = "gemini-embedding-001,text-embedding-004,text-embedding-005"
-}
-
-variable "gemini_safety_threshold" {
-  description = "Gemini HarmBlockThreshold applied to all content safety categories."
-  type        = string
-  default     = "BLOCK_LOW_AND_ABOVE"
-
-  validation {
-    condition = contains(
-      ["BLOCK_LOW_AND_ABOVE", "BLOCK_MEDIUM_AND_ABOVE", "BLOCK_ONLY_HIGH"],
-      var.gemini_safety_threshold
-    )
-    error_message = "gemini_safety_threshold must be BLOCK_LOW_AND_ABOVE, BLOCK_MEDIUM_AND_ABOVE, or BLOCK_ONLY_HIGH."
-  }
 }
 
 variable "model_armor_pi_confidence" {
@@ -712,18 +698,26 @@ variable "uptime_check_services" {
 }
 
 variable "uptime_check_selected_regions" {
-  description = "Cloud Monitoring uptime checker locations (empty = all 6 global locations; otherwise >= 3 regions)."
+  description = "Cloud Monitoring uptime checker locations (empty = all 6 global locations; otherwise >= 3 valid GCP probe regions)."
   type        = list(string)
-  default     = ["USA_OREGON", "USA_IOWA", "USA_VIRGINIA"]
+  default     = ["USA_IOWA", "USA_VIRGINIA", "EUROPE"]
 
   validation {
-    condition     = length(var.uptime_check_selected_regions) == 0 || length(var.uptime_check_selected_regions) >= 3
-    error_message = "uptime_check_selected_regions must be empty (all 6 global checkers) or specify at least 3 regions (GCP API minimum)."
+    condition = (
+      length(var.uptime_check_selected_regions) == 0 || (
+        length(var.uptime_check_selected_regions) >= 3 &&
+        alltrue([
+          for r in var.uptime_check_selected_regions :
+          contains(["USA_OREGON", "USA_IOWA", "USA_VIRGINIA", "EUROPE", "SOUTH_AMERICA", "ASIA_PACIFIC"], r)
+        ])
+      )
+    )
+    error_message = "uptime_check_selected_regions must be empty (all 6 global checkers) or contain at least 3 valid Cloud Monitoring probe regions (USA_OREGON, USA_IOWA, USA_VIRGINIA, EUROPE, SOUTH_AMERICA, ASIA_PACIFIC)."
   }
 }
 
 variable "uptime_check_period_seconds" {
-  description = "Synthetic HTTPS uptime check probe interval in seconds (60, 300, 600, or 900; default 300s)."
+  description = "Synthetic HTTPS uptime check probe interval in seconds (60, 300, 600, or 900; default 300 = 5 minutes)."
   type        = number
   default     = 300
 

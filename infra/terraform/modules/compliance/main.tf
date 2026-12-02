@@ -1,5 +1,14 @@
 # ==============================================================================
-# Compliance Module — Cloud Audit Logs, Regional Audit Log Bucket & Sink
+# Compliance Module — Cloud Audit Logs, Regional Audit Log Bucket, Sink &
+# `_Default` Sink Exclusion
+#
+# Audit architecture:
+#   1. Application audit events (`projects/<project>/logs/interactiverag-audit-<env>`)
+#   2. GCP Data Access Audit Logs (`cloudaudit.googleapis.com/data_access`)
+#   3. HTTPS Load Balancer HTTP access logs (`resource.type="http_load_balancer"`)
+#      -> Routed into the regional `compliance_audit` log bucket in `var.region`
+#         and excluded from the global `_Default` sink to prevent cross-region
+#         residency leaks and duplicate ingestion billing.
 # ==============================================================================
 
 locals {
@@ -65,17 +74,32 @@ resource "google_logging_project_bucket_config" "compliance_audit" {
 }
 
 # ==============================================================================
-# 3. Environment-Scoped Compliance Log Sink
+# 3. Environment-Scoped Compliance Log Sink & `_Default` Sink Exclusion
 # ==============================================================================
 
+# Routes:
+#   - Application compliance events (`interactiverag-audit-<env>`)
+#   - GCP Cloud Audit Logs (`cloudaudit.googleapis.com`)
+#   - External HTTPS Load Balancer access logs (`resource.type="http_load_balancer"`)
+# into the regional `compliance_audit` bucket.
 resource "google_logging_project_sink" "compliance_audit_sink" {
   project     = var.project_id
   name        = "${var.app_name}-audit-sink-${var.environment}"
-  description = "Copies InteractiveRAG (${var.environment}) audit events, GCP Cloud Audit Logs, and HTTPS LB/WAF logs into the regional compliance bucket."
+  description = "Routes InteractiveRAG (${var.environment}) audit events, GCP Cloud Audit Logs, and HTTPS LB/WAF logs into the regional compliance bucket."
   destination = "logging.googleapis.com/projects/${var.project_id}/locations/${var.region}/buckets/${google_logging_project_bucket_config.compliance_audit.bucket_id}"
   filter      = "logName=\"${local.application_audit_log_name}\" OR logName:\"cloudaudit.googleapis.com\" OR resource.type=\"http_load_balancer\""
 
   depends_on = [
     google_logging_project_bucket_config.compliance_audit,
   ]
+}
+
+# Excludes the same compliance, Data Access, and Load Balancer streams from the built-in
+# global `_Default` sink so they are stored strictly in `var.region` without 2x ingestion
+# billing (system-managed `_Required` Admin Activity logs remain unaffected).
+resource "google_logging_project_exclusion" "exclude_compliance_from_default" {
+  project     = var.project_id
+  name        = "${var.app_name}-exclude-compliance-default-${var.environment}"
+  description = "Prevents duplicating InteractiveRAG compliance audit, Data Access, and LB logs into the global _Default bucket."
+  filter      = google_logging_project_sink.compliance_audit_sink.filter
 }

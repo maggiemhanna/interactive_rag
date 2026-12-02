@@ -15,11 +15,12 @@ import contextlib
 from dataclasses import dataclass
 import os
 import shutil
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 import uuid
 
 from fastapi import HTTPException, Request
 from langchain_core.documents import Document
+from pydantic import ValidationError
 
 from src.core.ai_security.guardrails import (
     sanitize_filename,
@@ -39,7 +40,8 @@ from src.core.config import (
     is_archive_uploads_to_gcs_enabled,
 )
 from src.core.logger import setup_logging
-from src.core.storage import archive_upload, get_bucket_name, get_upload_user_dir
+from src.core.storage import archive_upload, get_upload_user_dir
+from src.ingest.schemas import IngestRequest
 from src.ingest.splitter import split_pdfs
 
 logger = setup_logging(name="ingest.upload_parser")
@@ -63,32 +65,30 @@ class IngestPayload:
 
 
 def _parse_json_body(
-    body: Dict[str, Any],
-) -> Tuple[List[str], Optional[str], Optional[str]]:
-    """Extracts `pdf_paths`, `collection_name`, and `embedding_model` from a JSON request body.
+    body: Any,
+) -> Tuple[List[str], str, str]:
+    """Validates a JSON `/ingest` payload with `IngestRequest` and extracts normalized fields.
 
     Args:
-        body: Parsed JSON dictionary from `await request.json()`.
+        body: Parsed JSON value from `await request.json()`.
 
     Returns:
         Tuple `(raw_server_paths, collection_name, embedding_model)`.
 
     Raises:
-        HTTPException: HTTP 422 if `embedding_model` is provided with a non-string type.
+        HTTPException: HTTP 422 if `body` fails `IngestRequest` schema or guardrail validation.
     """
-    raw_server_paths: List[str] = []
-    raw_paths = body.get("pdf_paths")
-    if isinstance(raw_paths, str) and raw_paths.strip():
-        raw_server_paths.append(raw_paths.strip())
-    elif isinstance(raw_paths, list):
-        raw_server_paths.extend([str(p).strip() for p in raw_paths if str(p).strip()])
+    try:
+        parsed = IngestRequest.model_validate(body)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=exc.errors(include_url=False, include_context=False),
+        ) from exc
 
-    raw_col = body.get("collection_name")
-    collection_name = raw_col if isinstance(raw_col, str) else None
-    raw_emb = body.get("embedding_model")
-    if raw_emb is not None and not isinstance(raw_emb, str):
-        raise HTTPException(status_code=422, detail="embedding_model must be a string.")
-    return raw_server_paths, collection_name, raw_emb
+    raw_items = [parsed.pdf_paths] if isinstance(parsed.pdf_paths, str) else parsed.pdf_paths
+    raw_server_paths = [p.strip() for p in raw_items if p.strip()]
+    return raw_server_paths, parsed.collection_name, parsed.embedding_model
 
 
 def _validate_ingest_params(
@@ -119,15 +119,26 @@ def _validate_ingest_params(
     return safe_col, safe_emb
 
 
+def _stage_uploaded_file(save_path: str, content: bytes) -> None:
+    """Writes validated PDF bytes to an ephemeral per-request `/tmp` staging path.
+
+    Args:
+        save_path: Absolute path inside the request's temporary upload directory.
+        content: Pre-validated PDF binary payload.
+    """
+    with open(save_path, "wb") as f:
+        f.write(content)
+
+
 def _process_and_optionally_archive(
     uid: str,
     uploaded_files_info: List[Tuple[str, str]],
     raw_server_paths: List[str],
 ) -> Tuple[List[Document], List[str]]:
-    """Extracts, PII-redacts, chunks, and validates PDFs before optionally archiving to GCS.
+    """Extracts, PII-redacts, chunks, and validates PDFs before optionally archiving to GCS or local uploads.
 
     Runs inside `asyncio.to_thread()` so blocking PDF parsing, Model Armor SDP RPCs, and
-    GCS I/O never stall the Uvicorn event loop. Defers `archive_upload()` until after
+    storage I/O never stall the Uvicorn event loop. Defers `archive_upload()` until after
     `split_pdfs()`, `validate_chunk_count()`, and PII redaction succeed, and skips
     archiving altogether unless `ARCHIVE_UPLOADS_TO_GCS=true`.
 
@@ -137,7 +148,7 @@ def _process_and_optionally_archive(
         raw_server_paths: List of validated local-dev filesystem PDF paths.
 
     Returns:
-        Tuple `(all_chunks, processed_files)` ready for Chroma vector indexing.
+        Tuple `(all_chunks, processed_files)` ready for Chroma and FTS5 indexing.
 
     Raises:
         HTTPException: HTTP 400 if chunk count exceeds `MAX_CHUNKS_PER_INGEST`.
@@ -163,7 +174,7 @@ def _process_and_optionally_archive(
         validate_chunk_count(len(all_chunks))
         processed_files.append(server_path)
 
-    if pending_upload_batches and get_bucket_name() and is_archive_uploads_to_gcs_enabled():
+    if pending_upload_batches and is_archive_uploads_to_gcs_enabled():
         for save_path, display_name, file_chunks in pending_upload_batches:
             gcs_uri = archive_upload(uid, save_path, display_name)
             if gcs_uri:
@@ -256,8 +267,7 @@ async def prepare_payload(request: Request, uid: str) -> IngestPayload:
                         )
 
                         save_path = os.path.join(request_upload_dir, save_name)
-                        with open(save_path, "wb") as f:
-                            f.write(content)
+                        await asyncio.to_thread(_stage_uploaded_file, save_path, content)
 
                         uploaded_files_info.append((save_path, safe_name))
         else:
